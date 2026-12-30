@@ -810,7 +810,7 @@ body:not(.touch) .srow2.to{display:none}
 <script>
 'use strict';
 // Versioning: next version -> next whole number (4.00), sub version -> +0.01 (3.01)
-const VERSION = '4.70';
+const VERSION = '4.71';
 const TAU = Math.PI * 2;
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
@@ -1584,6 +1584,58 @@ function fluid() {
   let dt = flLast < 0 ? 0 : clamp(time - flLast, 0, 0.034); flLast = time; flLoad *= Math.exp(-dt * 2.6); if (dt > 0) { flT -= dt; if (flT <= 0) { FL.ox = null; return; } flStep(dt); if (!FL.ok) return; flDraw(); } if (FL.ox == null) return;
   flShown = true; const DW = FL.w * FL.cell, DH = FL.h * FL.cell; ctx.globalAlpha = Math.min(1, flT * 1.5); ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(FL.c, FL.ox - DW / 2, FL.oy - DH / 2, DW, DH); ctx.globalAlpha = 1;
 }
+// ================= TRAILS (V4.71) =================
+// one shared set for everything that leaves a trail. plume(): a looping piece of turbulent gas for comets, meteors, missiles
+// and dashes. ribbon(): a soft tapering wake that follows a path. bolt(): a tapered streak of light for shots.
+const PLM = { comet: { n: 20, f: [] }, fire: { n: 16, f: [] }, void: { n: 16, f: [] } }, PLW = 256, PLH = 88; let plmT = -1;
+function plumeBake(kind, i) {
+  const c = document.createElement('canvas'); c.width = PLW; c.height = PLH; const g = c.getContext('2d'), im = g.createImageData(PLW, PLH), D = im.data, t = i / PLM[kind].n, sm = v => v * v * (3 - 2 * v);
+  const no = (x, y, p, s) => { const xi = Math.floor(x), yi = Math.floor(y), fx = sm(x - xi), fy = sm(y - yi), m = v => ((v % p) + p) % p, a = m(xi), b = m(xi + 1); return lerp(lerp(hash2(a, yi, s), hash2(b, yi, s), fx), lerp(hash2(a, yi + 1, s), hash2(b, yi + 1, s), fx), fy); }; // repeats after p, so the loop has no seam
+  const fb = (x, y, p, s) => no(x - t * p, y, p, s) * 0.55 + no(x * 2 - t * p * 2, y * 2, p * 2, s + 5) * 0.29 + no(x * 4 - t * p * 4, y * 4, p * 4, s + 9) * 0.16;
+  for (let py = 0; py < PLH; py++) for (let px = 0; px < PLW; px++) {
+    const x = (px + 0.5) / PLW, y = (py + 0.5) / PLH * 2 - 1, o = (py * PLW + px) * 4, end = Math.min(1, (1 - x) * 5) * Math.min(1, (1 - Math.abs(y)) * 5); let I, r, gr, b;
+    if (kind === 'comet') { // long filaments that fan out behind the head
+      const w = 0.27 + 0.42 * Math.pow(x, 0.85), v = y / w, n = fb(x * 2.2, v * 4.5 + 20, 3, 61), k = Math.exp(-v * v * 2.1); I = k * Math.pow(Math.max(0, n * 1.75 - 0.3), 1.5) * Math.exp(-2.5 * x) * 1.25 + Math.exp(-Math.pow((y - 0.05 * Math.sin(x * 5)) / (0.045 + 0.09 * x), 2)) * Math.exp(-3.4 * x) * 0.32;
+      const h = Math.min(1, I * 0.9); r = 74 + 150 * h; gr = 132 + 108 * h; b = 205 + 50 * h;
+    } else { // flame that breaks up into tongues
+      const w = 0.44 * Math.pow(1 - x, 0.55) + 0.05, n = fb(x * 4, y * 2.6 + 30, 4, kind === 'fire' ? 71 : 83), d = 1 - Math.abs(y + (n - 0.5) * 0.35 * x) / w + (n - 0.5) * (0.7 + 2.4 * x) - x * 0.55; I = clamp(d * 1.15, 0, 1) * Math.pow(1 - x, 0.9) * (0.45 + 0.85 * n);
+      if (kind === 'fire') { r = 255; gr = 48 + 190 * Math.pow(I, 0.85); b = 14 + 190 * Math.pow(I, 2.4); } else { r = 96 + 140 * I; gr = 34 + 160 * I * I; b = 230; }
+    }
+    I *= kind === 'comet' ? clamp((x - 0.07 * (y / 0.5) ** 2) * 16, 0, 1) : clamp((x + 0.02 - 0.1 * (y / 0.45) ** 2) * 14, 0, 1); I = clamp(I * end, 0, 1); D[o] = r; D[o + 1] = gr; D[o + 2] = b; D[o + 3] = I * 255;
+  }
+  g.putImageData(im, 0, 0); return c;
+}
+// (x, y) is the head, ang the direction the tail points, L its length, hh half the height of the picture
+function plume(c, kind, x, y, ang, L, hh, al = 1, seed = 0) {
+  const P = PLM[kind]; if (P.f.length < P.n && (plmT !== rtime || !P.f.length)) { plmT = rtime; P.f.push(plumeBake(kind, P.f.length)); } // one new frame at a time, so nothing stutters
+  const n = P.f.length, p = (rtime * 13 + seed * 7) % n, i = Math.floor(p), f = n > 1 ? p - i : 0, G = c.globalCompositeOperation, A = c.globalAlpha;
+  c.save(); c.globalCompositeOperation = 'lighter'; c.translate(x, y); c.rotate(ang); if (Math.floor(seed * 10) % 2) c.scale(1, -1);
+  c.globalAlpha = A * al * (1 - f); c.drawImage(P.f[i], 0, -hh, L, hh * 2); if (f > 0.02) { c.globalAlpha = A * al * f; c.drawImage(P.f[(i + 1) % n], 0, -hh, L, hh * 2); } c.restore(); c.globalCompositeOperation = G; c.globalAlpha = A;
+}
+// P: points from head to tail
+function ribbon(c, P, col, w, al = 1, twin = 0) {
+  const n = P.length; if (n < 3 || al < 0.02) return; const S = P.map((p, i) => i && i < n - 1 ? [(P[i - 1][0] + 2 * p[0] + P[i + 1][0]) / 4, (P[i - 1][1] + 2 * p[1] + P[i + 1][1]) / 4] : p), N = S.map((p, i) => { const a = S[Math.max(0, i - 1)], b = S[Math.min(n - 1, i + 1)], x = b[0] - a[0], y = b[1] - a[1], l = Math.hypot(x, y) || 1; return [-y / l, x / l]; }), e = S[n - 1], h = S[0];
+  const hi = col.split(',').map(v => Math.round(+v + (255 - v) * 0.6)).join(','), G0 = c.globalCompositeOperation; c.save(); c.globalCompositeOperation = 'lighter';
+  const strip = (wd, a, cc, off, fall) => { const A = [], B = []; for (let i = 0; i < n; i++) { const u = i / (n - 1), q = wd * Math.pow(1 - u, 0.9) * Math.sqrt(Math.min(1, u * 7 + 0.12)), o = off * (1 - u) * (1 - u); A.push([S[i][0] + N[i][0] * (o + q), S[i][1] + N[i][1] * (o + q)]); B.push([S[i][0] + N[i][0] * (o - q), S[i][1] + N[i][1] * (o - q)]); }
+    const g = c.createLinearGradient(h[0], h[1], e[0], e[1]); for (const [t, k] of [[0, 1], [0.18, 0.66], [0.45, 0.28], [0.75, 0.07], [1, 0]]) g.addColorStop(t, `rgba(${cc},${(a * al * Math.pow(k, fall)).toFixed(3)})`); c.fillStyle = g; c.beginPath(); A.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); for (let i = n - 1; i >= 0; i--) c.lineTo(B[i][0], B[i][1]); c.closePath(); c.fill(); };
+  if (Math.hypot(e[0] - h[0], e[1] - h[1]) > 1) { for (const [k, a] of [[1, 0.045], [0.78, 0.055], [0.56, 0.07], [0.36, 0.1]]) strip(w * k, a, col, 0, 0.8); if (twin) { strip(w * 0.1, 0.5, hi, twin, 1); strip(w * 0.1, 0.5, hi, -twin, 1); } else strip(w * 0.13, 0.6, hi, 0, 1.1); }
+  c.restore(); c.globalCompositeOperation = G0;
+}
+const bltC = new Map();
+function boltTex(col) {
+  let c = bltC.get(col); if (c) return c; if (bltC.size > 90) bltC.clear(); c = document.createElement('canvas'); c.width = 96; c.height = 32; const g = c.getContext('2d'), im = g.createImageData(96, 32), q = col.split(',').map(Number);
+  for (let j = 0; j < 32; j++) for (let i = 0; i < 96; i++) { const x = (i + 0.5) / 96, y = (j + 0.5) / 16 - 1, hx = 0.82, w = x < hx ? Math.pow(x / hx, 0.75) : Math.sqrt(Math.max(0, 1 - ((x - hx) / (1 - hx)) ** 2)), k = Math.pow(Math.min(1, x / hx), 1.7), a = Math.exp(-((y / (0.3 * w + 0.01)) ** 2)) * k + Math.exp(-((y / (0.62 * w + 0.01)) ** 2)) * k * 0.3, m = clamp(Math.exp(-((y / (0.17 * w + 0.01)) ** 2)) * k * 1.15, 0, 1), o = (j * 96 + i) * 4; for (let z = 0; z < 3; z++) im.data[o + z] = q[z] + (255 - q[z]) * m; im.data[o + 3] = clamp(a * w ** 0.3 * (1 - Math.abs(y) ** 6), 0, 1) * 255; }
+  g.putImageData(im, 0, 0); bltC.set(col, c); return c;
+}
+function bolt(c, b, ux, uy, L, w, col, ox = 0, oy = 0) { c.save(); c.translate(b.x + ox, b.y + oy); c.rotate(Math.atan2(uy, ux)); c.drawImage(boltTex(q16(col)), -L, -w, L * 1.18, w * 2); c.restore(); }
+function cometTail(a) { // the tail swings round softly instead of snapping when the rock is knocked
+  const sp = Math.hypot(a.vx, a.vy), an = Math.atan2(-a.vy, -a.vx); if (a._ta == null) { a._ta = an; a._tl = sp; a._tt = rtime; } const dt = clamp(rtime - a._tt, 0, 0.1); a._tt = rtime; const d = Math.atan2(Math.sin(an - a._ta), Math.cos(an - a._ta)); a._ta += d * Math.min(1, dt * 4); a._tl += (sp - a._tl) * Math.min(1, dt * 3);
+  const s = 0.72 + 0.5 * clamp(a._tl / (170 * U), 0, 1), R = a.R, c = stamp('coma', 32, X => { const G = X.createRadialGradient(0, 0, 0, 0, 0, 32); for (const [t, v] of [[0, 0.5], [0.45, 0.34], [0.7, 0.12], [1, 0]]) G.addColorStop(t, `rgba(140,195,245,${v})`); X.fillStyle = G; X.fillRect(-32, -32, 64, 64); }); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= 0.7; ctx.drawImage(c, a.x - R * 1.75, a.y - R * 1.75, R * 3.5, R * 3.5); ctx.restore();
+  plume(ctx, 'comet', a.x, a.y, a._ta, R * 6.4 * s, R * 3.1, 0.95, (a.R * 13.7) % 9);
+  if (Math.random() < 0.1) part(a.x + rand(-0.6, 0.6) * R, a.y + rand(-0.6, 0.6) * R, Math.cos(a._ta) * 60 * U, Math.sin(a._ta) * 60 * U, rand(0.5, 1), '190,225,255', 1.3 * Math.max(1, U), 0, 0.985);
+}
+function rockIcon(v, x, y, R, rot, hot) { const m = getMesh(v, 3, 1, TH.rock || '#6a6078'); if (!m.spr || m.spr.d !== DPR) astSprite(m); const h = m.spr.half * R / m.R; ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.translate(x, y); ctx.rotate(rot); ctx.drawImage(m.spr.c, -h, -h, h * 2, h * 2); ctx.restore(); if (hot) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(x, y, 0, x, y, R * 1.7); g.addColorStop(0, `rgba(${hot},.5)`); g.addColorStop(0.55, `rgba(${hot},.28)`); g.addColorStop(1, `rgba(${hot},0)`); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R * 1.7, 0, TAU); ctx.fill(); ctx.restore(); } }
+function wake(o, x, y, n) { const T = o._wk || (o._wk = []); if (T.length && Math.hypot(T[0][0] - x, T[0][1] - y) > 160 * Math.max(1, U)) T.length = 0; if (!T.length || Math.hypot(T[0][0] - x, T[0][1] - y) > 1.5) T.unshift([x, y]); else if (T.length > 2) T.pop(); if (T.length > n) T.length = n; return T; }
 // ================= 3D DRONES AND BOSSES (V4.68) =================
 // every machine is a list of parts. A part is a mesh made once from the kit below, plus a function that says where it
 // sits right now, so turrets turn, legs walk and rings spin while the shapes themselves stay on the graphics card.
@@ -1832,28 +1884,18 @@ function drawBullet(c, bs, b, t, k) {
   const seed = b.seed || (b.seed = Math.random() * 1000), sp = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / sp, uy = b.vy / sp, px = -uy, py = ux;
   switch (bs.style) {
     case 'dot': c.fillStyle = `rgb(${bs.col})`; c.beginPath(); c.arc(b.x, b.y, 2.1 * k, 0, TAU); c.fill(); break;
-    case 'streak': c.strokeStyle = `rgb(${bs.col})`; c.lineWidth = 2.4 * k; c.lineCap = 'round'; c.beginPath(); c.moveTo(b.x - b.vx * 0.018, b.y - b.vy * 0.018); c.lineTo(b.x, b.y); c.stroke(); break;
+    case 'streak': bolt(c, b, ux, uy, 26 * k, 4.4 * k, bs.col); break;
     case 'orb': case 'drop': case 'aorb': {
       const col = bs.style === 'aorb' ? rgbOf(bs.col, seed, t) : bs.col;
       c.fillStyle = `rgba(${col},0.35)`; c.beginPath(); c.arc(b.x, b.y, 5.5 * k, 0, TAU); c.fill();
       c.fillStyle = bs.style === 'drop' ? '#f4ffe0' : bs.style === 'aorb' ? '#ffffff' : '#eafff0'; c.beginPath(); c.arc(b.x, b.y, 2.5 * k, 0, TAU); c.fill(); break;
     }
-    case 'fire': {
-      const g = c.createLinearGradient(b.x - ux * 18 * k, b.y - uy * 18 * k, b.x, b.y);
-      g.addColorStop(0, 'rgba(255,60,20,0)'); g.addColorStop(1, 'rgba(255,140,50,0.9)');
-      c.strokeStyle = g; c.lineWidth = 5 * k; c.lineCap = 'round'; c.beginPath(); c.moveTo(b.x - ux * 18 * k, b.y - uy * 18 * k); c.lineTo(b.x, b.y); c.stroke();
-      c.fillStyle = 'rgba(255,170,60,0.8)'; c.beginPath(); c.arc(b.x, b.y, 4 * k * (0.9 + 0.2 * Math.sin(t * 40 + seed)), 0, TAU); c.fill();
-      c.fillStyle = '#fff6c8'; c.beginPath(); c.arc(b.x, b.y, 2 * k, 0, TAU); c.fill(); break;
-    }
+    case 'fire': plume(c, 'fire', b.x + ux * 3 * k, b.y + uy * 3 * k, Math.atan2(-uy, -ux), 34 * k, 9.5 * k, 1, seed % 5); bolt(c, b, ux, uy, 13 * k, 4 * k, '255,190,100'); break;
     case 'shard': {
       c.fillStyle = `rgb(${bs.col})`; c.strokeStyle = '#fff'; c.lineWidth = 1;
       c.beginPath(); c.moveTo(b.x + ux * 7 * k, b.y + uy * 7 * k); c.lineTo(b.x - ux * 9 * k + px * 3 * k, b.y - uy * 9 * k + py * 3 * k); c.lineTo(b.x - ux * 6 * k, b.y - uy * 6 * k); c.lineTo(b.x - ux * 9 * k - px * 3 * k, b.y - uy * 9 * k - py * 3 * k); c.closePath(); c.fill(); c.stroke(); break;
     }
-    case 'twin': {
-      c.strokeStyle = `rgb(${bs.col})`; c.lineWidth = 2 * k; c.lineCap = 'round';
-      for (const sg of [1, -1]) { const ox = px * 2.6 * k * sg, oy = py * 2.6 * k * sg; c.beginPath(); c.moveTo(b.x - b.vx * 0.018 + ox, b.y - b.vy * 0.018 + oy); c.lineTo(b.x + ox, b.y + oy); c.stroke(); }
-      break;
-    }
+    case 'twin': for (const sg of [1, -1]) bolt(c, b, ux, uy, 24 * k, 3.6 * k, bs.col, px * 2.8 * k * sg, py * 2.8 * k * sg); break;
     case 'arc': {
       const L = 16 * k;
       c.strokeStyle = `rgb(${bs.col})`; c.lineWidth = 2 * k; c.lineJoin = 'round'; c.beginPath(); c.moveTo(b.x - ux * L, b.y - uy * L);
@@ -1866,10 +1908,7 @@ function drawBullet(c, bs, b, t, k) {
       for (let i = 0; i < 8; i++) { const a = i / 8 * TAU, r = (i % 2 ? 1.6 : 5) * k; i ? c.lineTo(Math.cos(a) * r, Math.sin(a) * r) : c.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
       c.closePath(); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(0, 0, 1.3 * k, 0, TAU); c.fill(); c.restore(); break;
     }
-    case 'rainbow': {
-      c.strokeStyle = `hsl(${(seed * 47 + t * 220) % 360},100%,66%)`; c.lineWidth = 3 * k; c.lineCap = 'round'; c.beginPath(); c.moveTo(b.x - b.vx * 0.022, b.y - b.vy * 0.022); c.lineTo(b.x, b.y); c.stroke();
-      c.fillStyle = '#fff'; c.beginPath(); c.arc(b.x, b.y, 1.6 * k, 0, TAU); c.fill(); break;
-    }
+    case 'rainbow': bolt(c, b, ux, uy, 30 * k, 5 * k, hsl2rgb((seed * 47 + t * 90) % 360 / 360, 0.8, 0.66)); break;
     case 'void': {
       c.fillStyle = 'rgba(255,170,90,0.35)'; c.beginPath(); c.arc(b.x, b.y, 6.5 * k, 0, TAU); c.fill();
       c.strokeStyle = 'rgb(255,215,160)'; c.lineWidth = 1.5 * k; c.beginPath(); c.arc(b.x, b.y, 4 * k, 0, TAU); c.stroke();
@@ -1892,13 +1931,7 @@ function drawBullet(c, bs, b, t, k) {
       c.beginPath(); c.moveTo(b.x - 2.5 * k, b.y - 1 * k); c.lineTo(b.x, b.y + 0.5 * k); c.lineTo(b.x + 2 * k, b.y - 1.5 * k); c.moveTo(b.x, b.y + 0.5 * k); c.lineTo(b.x + 0.5 * k, b.y + 2.8 * k); c.stroke();
       c.strokeStyle = 'rgba(255,150,60,0.9)'; c.beginPath(); c.arc(b.x, b.y, 3.6 * k, 0, TAU); c.stroke(); break;
     }
-    case 'comet': {
-      const L = 30 * k, g = c.createLinearGradient(b.x - ux * L, b.y - uy * L, b.x, b.y);
-      g.addColorStop(0, 'rgba(120,180,255,0)'); g.addColorStop(1, 'rgba(190,225,255,0.95)');
-      c.strokeStyle = g; c.lineWidth = 4.5 * k; c.lineCap = 'round'; c.beginPath(); c.moveTo(b.x - ux * L, b.y - uy * L); c.lineTo(b.x, b.y); c.stroke();
-      c.fillStyle = 'rgba(190,225,255,0.35)'; c.beginPath(); c.arc(b.x, b.y, 6.5 * k, 0, TAU); c.fill();
-      c.fillStyle = '#fff'; c.beginPath(); c.arc(b.x, b.y, 3 * k, 0, TAU); c.fill(); break;
-    }
+    case 'comet': plume(c, 'comet', b.x, b.y, Math.atan2(-uy, -ux), 62 * k, 15 * k, 1, seed % 7); bolt(c, b, ux, uy, 22 * k, 6 * k, '165,210,255'); break;
     case 'sun': {
       c.fillStyle = 'rgba(255,170,60,0.3)'; c.beginPath(); c.arc(b.x, b.y, 7.5 * k, 0, TAU); c.fill();
       c.strokeStyle = 'rgba(255,210,110,0.95)'; c.lineWidth = 1.4 * k; c.lineCap = 'round';
@@ -1910,10 +1943,7 @@ function drawBullet(c, bs, b, t, k) {
       c.fillStyle = 'rgba(255,140,230,0.32)'; c.beginPath(); c.arc(b.x, b.y, 5.5 * k, 0, TAU); c.fill();
       c.fillStyle = '#fff0fb'; c.beginPath(); c.arc(b.x, b.y, 1.8 * k, 0, TAU); c.fill(); break;
     }
-    case 'needle': {
-      const L = 22 * k; c.strokeStyle = `rgb(${rgbOf(bs.col, seed, t)})`; c.lineWidth = 1.3 * k; c.lineCap = 'round';
-      c.beginPath(); c.moveTo(b.x - ux * L, b.y - uy * L); c.lineTo(b.x, b.y); c.stroke(); c.fillStyle = '#fff'; c.beginPath(); c.arc(b.x, b.y, 1.3 * k, 0, TAU); c.fill(); break;
-    }
+    case 'needle': bolt(c, b, ux, uy, 34 * k, 2.8 * k, rgbOf(bs.col, seed, t)); break;
     case 'bubble': {
       const col = rgbOf(bs.col, seed, t), r = (4.5 + 0.6 * Math.sin(t * 9 + seed)) * k;
       c.strokeStyle = `rgba(${col},0.95)`; c.lineWidth = 1.3 * k; c.beginPath(); c.arc(b.x, b.y, r, 0, TAU); c.stroke();
@@ -1964,11 +1994,8 @@ function drawBullet(c, bs, b, t, k) {
       const pc = c.globalCompositeOperation; c.globalCompositeOperation = 'source-over'; c.fillStyle = '#000'; c.beginPath(); c.arc(b.x, b.y, 3.2 * k, 0, TAU); c.fill(); c.globalCompositeOperation = pc; break;
     }
     case 'lance': {
-      const L = 36 * k, g = c.createLinearGradient(b.x - ux * L, b.y - uy * L, b.x, b.y);
-      g.addColorStop(0, 'rgba(120,170,255,0)'); g.addColorStop(1, 'rgba(170,210,255,1)');
-      c.strokeStyle = g; c.lineWidth = 3.2 * k; c.lineCap = 'round'; c.beginPath(); c.moveTo(b.x - ux * L, b.y - uy * L); c.lineTo(b.x, b.y); c.stroke();
-      c.strokeStyle = '#fff'; c.lineWidth = 1; c.beginPath(); c.moveTo(b.x - ux * L * 0.6, b.y - uy * L * 0.6); c.lineTo(b.x, b.y); c.stroke();
-      const f = (5 + 1.5 * Math.sin(t * 30 + seed)) * k; c.strokeStyle = 'rgba(230,245,255,0.85)';
+      bolt(c, b, ux, uy, 48 * k, 5 * k, '140,185,255');
+      c.lineWidth = 1; const f = (5 + 1.5 * Math.sin(t * 30 + seed)) * k; c.strokeStyle = 'rgba(230,245,255,0.85)';
       c.beginPath(); c.moveTo(b.x - px * f, b.y - py * f); c.lineTo(b.x + px * f, b.y + py * f); c.moveTo(b.x - ux * f * 0.6, b.y - uy * f * 0.6); c.lineTo(b.x + ux * f * 1.4, b.y + uy * f * 1.4); c.stroke(); break;
     }
   }
@@ -3731,7 +3758,7 @@ function pvCustom(c, dt) {
     pv.ships.forEach((s, i) => {
       s.th += dt * 1.15 * s.sp; const x = cx + Math.cos(s.th) * rx, y = cy + Math.sin(s.th) * ry, ang = Math.atan2(Math.cos(s.th) * ry, -Math.sin(s.th) * rx);
       s.trail.push([x, y]); if (s.trail.length > 26) s.trail.shift();
-      c.strokeStyle = `rgba(${rgbOf(pv.sk.trail, 0, pv.t)},${0.5 * s.a})`; c.lineWidth = 3; c.lineCap = 'round'; c.beginPath(); s.trail.forEach((p, j) => j ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.stroke();
+      ribbon(c, s.trail.slice().reverse(), rgbOf(pv.sk.trail, 0, pv.t), 10, s.a, 3);
       pvShip(c, x, y, ang, 1.1, s.a);
     });
   } else if (k === 'dash') {
@@ -3824,12 +3851,7 @@ function pvSkin(c, dt) {
   const x = w / 2 + Math.cos(t * 0.8) * w * 0.32, y = h / 2 + Math.sin(t * 1.6) * h * 0.26;
   const vx = -Math.sin(t * 0.8) * w * 0.32 * 0.8, vy = Math.cos(t * 1.6) * h * 0.26 * 1.6, ang = Math.atan2(vy, vx);
   pv.trail.push([x, y]); if (pv.trail.length > 34) pv.trail.shift();
-  c.lineCap = 'round';
-  for (let i = 1; i < pv.trail.length; i++) {
-    const f = i / pv.trail.length, p0 = pv.trail[i - 1], p1 = pv.trail[i];
-    c.strokeStyle = `rgba(${rgbOf(sk.trail, i, t)},${f * (sk.fx ? 0.75 : 0.45)})`; c.lineWidth = (sk.fx === 'flame' ? 7 : sk.fx === 'cloud' ? 10 : 4) * f;
-    c.beginPath(); c.moveTo(p0[0], p0[1]); c.lineTo(p1[0], p1[1]); c.stroke();
-  }
+  c.lineCap = 'round'; ribbon(c, pv.trail.slice().reverse(), rgbOf(sk.trail, 0, t), sk.fx === 'flame' ? 17 : sk.fx === 'cloud' ? 22 : 13, 1, 4.4);
   if (sk.px && Math.random() < 0.7) pv.parts.push({ x: x - Math.cos(ang) * 12, y: y - Math.sin(ang) * 12, vx: -Math.cos(ang) * 40 + rand(-20, 20), vy: -Math.sin(ang) * 40 + rand(-20, 20), life: 0.5, col: sk.px[Math.random() * sk.px.length | 0] });
   pv.cd -= dt; if (pv.cd <= 0) { pv.cd = 0.32; pv.shots.push({ x: x + Math.cos(ang) * 16, y: y + Math.sin(ang) * 16, vx: Math.cos(ang) * 380 + vx * 0.3, vy: Math.sin(ang) * 380 + vy * 0.3, seed: Math.random() * 1000 }); }
   c.globalCompositeOperation = 'lighter';
@@ -5444,16 +5466,10 @@ function owEvDraw2() {
   if (ow.cm) {
     const p = owCometPos(now), on = Math.abs(p.x - camX) < W / 2 + 1200 * U && Math.abs(p.y - camY) < H / 2 + 1200 * U;
     if (on) {
-      const L = 1100 * U, w = 70 * U, tx = p.x - p.ux * L, ty = p.y - p.uy * L, nx = -p.uy, ny = p.ux;
-      ctx.save(); ctx.globalCompositeOperation = 'lighter';
-      for (const [wm, col, al] of [[1, '90,170,255', 0.28], [0.45, '200,240,255', 0.45]]) {
-        const g = ctx.createLinearGradient(p.x, p.y, tx, ty); g.addColorStop(0, `rgba(${col},${al})`); g.addColorStop(1, `rgba(${col},0)`);
-        ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(p.x + nx * w * 0.35 * wm, p.y + ny * w * 0.35 * wm); ctx.lineTo(tx + nx * w * 2.2 * wm, ty + ny * w * 2.2 * wm); ctx.lineTo(tx - nx * w * 2.2 * wm, ty - ny * w * 2.2 * wm); ctx.lineTo(p.x - nx * w * 0.35 * wm, p.y - ny * w * 0.35 * wm); ctx.closePath(); ctx.fill();
-      }
-      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 90 * U); g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(0.18, 'rgba(190,235,255,0.7)'); g.addColorStop(1, 'rgba(90,170,255,0)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, 90 * U, 0, TAU); ctx.fill();
-      ctx.restore();
-      if (Math.random() < 0.9) part(p.x + rand(-20, 20) * U, p.y + rand(-20, 20) * U, -p.ux * rand(60, 200) * U + rand(-40, 40) * U, -p.uy * rand(60, 200) * U + rand(-40, 40) * U, rand(0.8, 1.6), Math.random() < 0.5 ? '200,240,255' : '120,200,255', rand(2, 4) * big, 0, 0.97);
+      const an = Math.atan2(-p.uy, -p.ux); plume(ctx, 'comet', p.x, p.y, an + 0.05, 1050 * U, 230 * U, 0.6, 1); plume(ctx, 'comet', p.x, p.y, an - 0.06, 1350 * U, 95 * U, 0.42, 4); // a broad dust tail and a narrow blue one
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 105 * U); for (const [t, k] of [[0, 0.4], [0.25, 0.3], [0.55, 0.1], [1, 0]]) g.addColorStop(t, `rgba(150,205,250,${k})`); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, 105 * U, 0, TAU); ctx.fill(); ctx.restore();
+      rockIcon('comet', p.x, p.y, 34 * U, time * 0.6, '90,130,170');
+      if (Math.random() < 0.4) part(p.x + rand(-20, 20) * U, p.y + rand(-20, 20) * U, -p.ux * rand(60, 200) * U + rand(-40, 40) * U, -p.uy * rand(60, 200) * U + rand(-40, 40) * U, rand(0.8, 1.6), Math.random() < 0.5 ? '200,240,255' : '120,200,255', rand(2, 4) * big, 0, 0.97);
       ctx.save(); ctx.font = `700 ${Math.round(11 * big)}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = 'rgba(200,240,255,0.9)'; spaced('COMET', p.x, p.y - 70 * U, 2.4, 'center'); ctx.restore();
     }
   }
@@ -5473,11 +5489,8 @@ function owEvDraw2() {
       ctx.beginPath(); ctx.moveTo(m.x - 10 * U, m.y); ctx.lineTo(m.x + 10 * U, m.y); ctx.moveTo(m.x, m.y - 10 * U); ctx.lineTo(m.x, m.y + 10 * U); ctx.stroke();
       if (el < m.t - 1.1) continue;
       const f = (el - (m.t - 1.1)) / 1.1, hx = m.x - m.ux * 1400 * U * (1 - f), hy = m.y - m.uy * 1400 * U * (1 - f);
-      ctx.save(); ctx.globalCompositeOperation = 'lighter';
-      const tg = ctx.createLinearGradient(hx, hy, hx - m.ux * 260 * U, hy - m.uy * 260 * U); tg.addColorStop(0, 'rgba(255,190,110,0.8)'); tg.addColorStop(1, 'rgba(255,90,40,0)');
-      ctx.strokeStyle = tg; ctx.lineWidth = 26 * U; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx - m.ux * 260 * U, hy - m.uy * 260 * U); ctx.stroke();
-      ctx.restore();
-      ctx.fillStyle = 'rgb(70,50,45)'; ctx.strokeStyle = 'rgb(255,170,90)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(hx, hy, 24 * U, 0, TAU); ctx.fill(); ctx.stroke();
+      plume(ctx, 'fire', hx, hy, Math.atan2(-m.uy, -m.ux), 430 * U, 74 * U, 1, m.t % 5); plume(ctx, 'fire', hx, hy, Math.atan2(-m.uy, -m.ux), 190 * U, 52 * U, 0.8, m.t % 3 + 2);
+      rockIcon('', hx, hy, 27 * U, el * 4, '255,130,50');
     }
     ctx.restore();
   }
@@ -5691,7 +5704,7 @@ function drawWbDrone(d, c) {
     c.rotate(Math.PI / 2); c.globalAlpha = 0.7; c.beginPath(); c.moveTo(R * 0.75, 0); c.lineTo(0, R * 0.4); c.lineTo(-R * 0.75, 0); c.lineTo(0, -R * 0.4); c.closePath(); c.stroke();
     if (d.burst > 0) { c.globalAlpha = 1; c.strokeStyle = 'rgba(255,255,255,0.9)'; c.beginPath(); c.arc(0, 0, R * 1.5, 0, TAU); c.stroke(); }
   } else {
-    if (d.st === 'dash') { c.save(); c.rotate(d.la); const g = c.createLinearGradient(0, 0, -R * 7, 0); g.addColorStop(0, 'rgba(150,70,255,0.6)'); g.addColorStop(1, 'rgba(60,0,120,0)'); c.fillStyle = g; c.fillRect(-R * 7, -R * 0.8, R * 7, R * 1.6); c.restore(); }
+    if (d.st === 'dash') plume(c, 'void', 0, 0, d.la + Math.PI, R * 9, R * 2.1, 1, d.ph || 0);
     const g = c.createRadialGradient(0, 0, R * 0.5, 0, 0, R * 2.4); g.addColorStop(0, 'rgba(0,0,0,0.75)'); g.addColorStop(1, 'rgba(0,0,0,0)');
     c.fillStyle = g; c.beginPath(); c.arc(0, 0, R * 2.4, 0, TAU); c.fill();
     if (d.st === 'wind') { const f = Math.min(1, d.stT / 0.7); c.strokeStyle = `rgba(200,140,255,${0.4 + 0.6 * f})`; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, R * (2.6 - 1.3 * f), 0, TAU); c.stroke(); }
@@ -6669,6 +6682,7 @@ function mpDraw() {
   for (const k in mp.peers) {
     const P = mp.peers[k]; if (!P.alive || Math.abs(P.x - camX) > W / 2 + 80 || Math.abs(P.y - camY) > H / 2 + 80) continue;
     if (P.safe) drawAura(P.x, P.y, 1, '200,150,255');
+    { const W_ = wake(P, P.x - Math.cos(P.ang) * 11 * U, P.y - Math.sin(P.ang) * 11 * U, 24); ribbon(ctx, W_, rgbOf((P.sk || SKINS[0]).trail || P.col, 0, rtime), 9 * bk, 0.75, 2.7 * bk); }
     shipPose = flyPose(P); drawShipModel(ctx, P.sk || SKINS[0], P.x, P.y, P.ang, U, rtime, false); shipPose = null;
     if (P.php < PVPHP) { const w = 34 * U; ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(P.x - w / 2, P.y + 20 * U, w, 3.5 * U); ctx.fillStyle = 'rgb(255,110,110)'; ctx.fillRect(P.x - w / 2, P.y + 20 * U, w * clamp(P.php / PVPHP, 0, 1), 3.5 * U); }
     ctx.font = `700 ${Math.round(12 * Math.max(1, U))}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -6948,7 +6962,7 @@ function update(dt, rdt) {
       if (Math.hypot(dx, dy) < 0.2) { dx = Math.cos(ship.ang); dy = Math.sin(ship.ang); }
       const l = Math.hypot(dx, dy); dx /= l; dy /= l;
       ship.vx += dx * 480 * U; ship.vy += dy * 480 * U; ship.inv = Math.max(ship.inv, S.dashInv); ship.dcd = devGod ? 0.15 : S.dashCD;
-      for (let k = 0; k < 7; k++) ghosts.push({ x: ship.x - dx * k * 10 * U, y: ship.y - dy * k * 10 * U, ang: ship.ang, life: 0.4 - k * 0.045, col: trailCol() });
+      for (let k = 0; k < 13; k++) ghosts.push({ x: ship.x - dx * k * 6 * U, y: ship.y - dy * k * 6 * U, ang: ship.ang, life: 0.42 - k * 0.027, col: trailCol() });
       noise(0.3, 0.14, 4000, 300); ring(ship.x, ship.y, 55, '120,240,255', 0.3, 2);
     }
     ship.trail.push(ship.x, ship.y); if (ship.trail.length > 48) ship.trail.splice(0, 2);
@@ -6964,7 +6978,7 @@ function update(dt, rdt) {
     if (skx === 'cloud' && Math.random() < 0.8) part(ship.x - Math.cos(ship.ang) * 10 * U, ship.y - Math.sin(ship.ang) * 10 * U, rand(-25, 25) * U - ship.vx * 0.15, rand(-25, 25) * U - ship.vy * 0.15, rand(0.8, 1.4), ['255,120,230', '170,110,255', '255,180,240'][Math.random() * 3 | 0], rand(6, 11) * Math.max(1, U), 0.05, 0.97);
     if ((skx === 'corona' || skx === 'magma') && Math.random() < 0.5) { const a = rand(0, TAU); part(ship.x + Math.cos(a) * 14 * U, ship.y + Math.sin(a) * 14 * U, Math.cos(a) * 60 * U, Math.sin(a) * 60 * U, 0.4, Math.random() < 0.5 ? '255,150,60' : '255,90,40', 2 * Math.max(1, U), 0.05, 0.95); }
     if (skx === 'rainbow' && Math.random() < 0.6) part(ship.x - Math.cos(ship.ang) * 12 * U, ship.y - Math.sin(ship.ang) * 12 * U, rand(-20, 20) * U, rand(-20, 20) * U, 0.6, rainbow(rand(0, 120)), 2 * Math.max(1, U), 0.05, 0.96);
-    if (skx === 'ghost') { ship.gT = (ship.gT || 0) - dt; if (ship.gT <= 0 && sp > 120 * U) { ship.gT = 0.07; ghosts.push({ x: ship.x, y: ship.y, ang: ship.ang, life: 0.28, col: trailCol() }); } }
+    if (skx === 'ghost') { ship.gT = (ship.gT || 0) - dt; if (ship.gT <= 0 && sp > 120 * U) { ship.gT = 0.07; ghosts.push({ x: ship.x, y: ship.y, ang: ship.ang, life: 0.28, col: trailCol(), sk: 1 }); } }
     if (skx === 'hole' && Math.random() < 0.7) { const a = rand(0, TAU), rr0 = 34 * U; part(ship.x + Math.cos(a) * rr0, ship.y + Math.sin(a) * rr0, (-Math.cos(a) * 60 - Math.sin(a) * 90) * U + ship.vx, (-Math.sin(a) * 60 + Math.cos(a) * 90) * U + ship.vy, 0.35, Math.random() < 0.5 ? '255,200,140' : '255,140,70', 1.6 * Math.max(1, U), 0, 1); }
     const t = clamp((dR - r) / (dR - rh * 1.6), 0, 1);
     mult = 1 + 4 * Math.pow(t, 1.15); maxMult = Math.max(maxMult, mult);
@@ -7063,7 +7077,7 @@ function update(dt, rdt) {
     const sp = Math.min(580 * U, sp0 + 900 * U * dt);
     m.vx = Math.cos(na) * sp; m.vy = Math.sin(na) * sp;
     m.x += m.vx * dt; m.y += m.vy * dt; m.life -= dt;
-    if (Math.random() < 0.85) part(m.x, m.y, -m.vx * 0.1 + rand(-20, 20) * U, -m.vy * 0.1 + rand(-20, 20) * U, 0.45, '190,190,205', 2 * Math.max(1, U), 0.1, 0.94);
+    if (Math.random() < 0.3) part(m.x, m.y, -m.vx * 0.2 + rand(-30, 30) * U, -m.vy * 0.2 + rand(-30, 30) * U, 0.4, '255,170,90', 1.3 * Math.max(1, U), 0.1, 0.94);
     if (r < rh || outOfWorld(m, 80)) { missiles.splice(i, 1); continue; }
     let hitT = null;
     for (const o of TG) { if (o.dead) continue; if (dist2(o, m) < (o.R + 5 * U) ** 2) { hitT = o; break; } }
@@ -7725,10 +7739,7 @@ function astFx(a, c, s, under) {
   const v = a.v, tr = (px, py) => [a.x + px * c - py * s, a.y + px * s + py * c];
   if (v === 'ember') { if (Math.random() < 0.12) part(a.x + rand(-0.5, 0.5) * a.R, a.y + rand(-0.5, 0.5) * a.R, rand(-20, 20) * U, rand(-20, 20) * U, 0.6, '255,140,50', 1.8 * Math.max(1, U), 0, 0.97); }
   else if (v === 'comet') {
-    const sp = Math.hypot(a.vx, a.vy) || 1, ux = -a.vx / sp, uy = -a.vy / sp, L = a.R * 3.4;
-    const g = ctx.createLinearGradient(a.x, a.y, a.x + ux * L, a.y + uy * L); g.addColorStop(0, 'rgba(200,236,255,0.42)'); g.addColorStop(1, 'rgba(200,236,255,0)');
-    ctx.strokeStyle = g; ctx.lineWidth = a.R * 1.2; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(a.x + ux * a.R * 0.4, a.y + uy * a.R * 0.4); ctx.lineTo(a.x + ux * L, a.y + uy * L); ctx.stroke();
-    ctx.lineWidth = a.R * 0.4; ctx.beginPath(); ctx.moveTo(a.x + ux * a.R * 0.4, a.y + uy * a.R * 0.4); ctx.lineTo(a.x + ux * L * 0.7, a.y + uy * L * 0.7); ctx.stroke(); ctx.lineCap = 'butt';
+    cometTail(a);
   } else if (v === 'gold') {
     if (Math.sin(time * 3 + a.R * 7) > 0.86) { const p0 = tr(a.R * 0.25, -a.R * 0.3), r = 3.2 * Math.max(1, U); ctx.strokeStyle = 'rgba(255,250,220,.95)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(p0[0] - r, p0[1]); ctx.lineTo(p0[0] + r, p0[1]); ctx.moveTo(p0[0], p0[1] - r); ctx.lineTo(p0[0], p0[1] + r); ctx.stroke(); }
   } else if (v === 'ion') {
@@ -8677,8 +8688,9 @@ function draw() {
   for (const m of missiles) {
     const a = Math.atan2(m.vy, m.vx);
     ctx.save(); ctx.translate(m.x, m.y); ctx.rotate(a);
-    ctx.fillStyle = 'rgba(255,170,90,0.9)'; ctx.beginPath(); ctx.arc(-6 * U, 0, 4 * Math.max(1, U), 0, TAU); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.fillRect(-5 * U, -1.6 * U, 11 * U, 3.2 * U);
+    ctx.restore(); { const q = Math.max(1, U); ribbon(ctx, wake(m, m.x - Math.cos(a) * 6 * U, m.y - Math.sin(a) * 6 * U, 20), '150,165,195', 5.5 * q, 0.75); plume(ctx, 'fire', m.x - Math.cos(a) * 4 * U, m.y - Math.sin(a) * 4 * U, a + Math.PI, 36 * U, 9 * U, 1, (m.life || 0) % 1); }
+    ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.translate(m.x, m.y); ctx.rotate(a); ctx.scale(U, U);
+    ctx.fillStyle = '#2b303b'; ctx.strokeStyle = 'rgba(255,190,130,0.75)'; ctx.lineWidth = 0.7; ctx.beginPath(); ctx.moveTo(8, 0); ctx.lineTo(4, -2.1); ctx.lineTo(-4, -2.1); ctx.lineTo(-7, -4.4); ctx.lineTo(-5.6, 0); ctx.lineTo(-7, 4.4); ctx.lineTo(-4, 2.1); ctx.lineTo(4, 2.1); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = 'rgba(225,232,245,0.55)'; ctx.fillRect(-3.5, -1.4, 8, 0.9);
     ctx.restore();
   }
   if (beamPath && beamPath.length > 3) {
@@ -8705,29 +8717,13 @@ function draw() {
   }
   if (ship && ship.trail.length > 4) {
     const t = ship.trail, tc = trailCol();
-    if (on3D()) { // one smooth tapering ribbon that starts at the engines
-      const P = []; for (let i = t.length - 2; i >= 0; i -= 2) { if (P.length && Math.abs(t[i] - P[P.length - 1][0]) + Math.abs(t[i + 1] - P[P.length - 1][1]) > 160) break; P.push([t[i], t[i + 1]]); }
-      const hx = ship.x - Math.cos(ship.ang) * 11 * U, hy = ship.y - Math.sin(ship.ang) * 11 * U; while (P.length && Math.hypot(P[0][0] - ship.x, P[0][1] - ship.y) < 13 * U) P.shift(); P.unshift([hx, hy]);
-      if (P.length > 2) {
-        const n = P.length, e = P[n - 1]; for (const [wd, al] of [[3.4, 0.16], [2, 0.16], [0.8, 0.5]]) { const A = [], B = []; for (let i = 0; i < n; i++) { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, u_ = i / (n - 1), w = wd * Math.max(1, U) * Math.pow(1 - u_, 0.8) * (0.45 + 0.55 * Math.min(1, u_ * 9)); A.push([P[i][0] - dy / l * w, P[i][1] + dx / l * w]); B.push([P[i][0] + dy / l * w, P[i][1] - dx / l * w]); }
-        const G = ctx.createLinearGradient(hx, hy, e[0], e[1]); G.addColorStop(0, `rgba(${tc},${al})`); G.addColorStop(0.35, `rgba(${tc},${al * 0.45})`); G.addColorStop(1, `rgba(${tc},0)`);
-        ctx.fillStyle = G; ctx.beginPath(); A.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); B.reverse().forEach(q => ctx.lineTo(q[0], q[1])); ctx.closePath(); ctx.fill(); }
-      }
-    }
-    ctx.strokeStyle = `rgb(${tc})`;
-    if (!on3D()) for (let i = 2; i < t.length; i += 2) {
-      const x0 = t[i - 2], y0 = t[i - 1], x1 = t[i], y1 = t[i + 1];
-      if (Math.abs(x1 - x0) > 100 || Math.abs(y1 - y0) > 100) continue;
-      const a = i / t.length;
-      ctx.globalAlpha = a * 0.5; ctx.lineWidth = a * 4 * Math.max(1, U);
-      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-    }
-    ctx.globalAlpha = 1;
+    const P = []; for (let i = t.length - 2; i >= 0; i -= 2) { if (P.length && Math.abs(t[i] - P[P.length - 1][0]) + Math.abs(t[i + 1] - P[P.length - 1][1]) > 160) break; P.push([t[i], t[i + 1]]); }
+    const hx = ship.x - Math.cos(ship.ang) * 11 * U, hy = ship.y - Math.sin(ship.ang) * 11 * U; while (P.length && Math.hypot(P[0][0] - ship.x, P[0][1] - ship.y) < 13 * U) P.shift(); P.unshift([hx, hy]);
+    ship._tw = lerp(ship._tw || 0, 0.45 + 0.55 * (ship.thr || 0), 0.12); ribbon(ctx, P, tc, 9 * Math.max(1, U), ship._tw, 2.7 * Math.max(1, U));
   }
   for (const g of ghosts) {
     ctx.save(); ctx.translate(g.x, g.y); ctx.rotate(g.ang);
-    ctx.strokeStyle = `rgba(${g.col || '120,240,255'},${Math.min(1, Math.max(0, g.life) * 2)})`; ctx.lineWidth = 2;
-    hullPath(ctx, SK().shape, U); ctx.stroke();
+    const gk = Math.min(1, Math.max(0, g.life) * 2.5); if (!g.sk) { const gc = q16(g.col || '120,240,255'), q = stamp('gh' + gc, 24, X => { const G = X.createRadialGradient(0, 0, 0, 0, 0, 24); for (const [t, v] of [[0, 0.55], [0.3, 0.3], [0.65, 0.07], [1, 0]]) G.addColorStop(t, `rgba(${gc},${v})`); X.fillStyle = G; X.fillRect(-24, -24, 48, 48); }); ctx.globalAlpha = 0.5 * gk; ctx.drawImage(q, -26 * U, -(3 + 9 * gk) * U, 52 * U, (6 + 18 * gk) * U); ctx.restore(); continue; } ctx.scale(0.55 + 0.45 * gk, 0.35 + 0.6 * gk); ctx.fillStyle = `rgba(${g.col || '120,240,255'},${0.2 * gk})`; hullPath(ctx, SK().shape, U); ctx.fill();
     ctx.restore();
   }
   ctx.globalCompositeOperation = 'source-over';
