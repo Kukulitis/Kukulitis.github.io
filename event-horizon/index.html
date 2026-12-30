@@ -463,6 +463,7 @@ body:has(#owPick:not(.hidden)) .tbtn{display:none!important}
 .opts.sopt{display:flex;gap:3px;padding:3px;border-radius:11px;background:rgba(0,0,0,.3);border:1px solid var(--line)}
 .opts.sopt button{display:block;padding:8px 14px;border-radius:8px;border:0;background:transparent;font-size:12px;font-weight:600;color:var(--dim);white-space:nowrap;text-align:center}
 .opts.sopt button:hover{color:#fff}
+.opts.q5{width:330px}.opts.q5 button{flex:1;padding:8px 4px}.fc{font-style:normal;font-size:10px;font-weight:600;letter-spacing:.04em;margin-left:8px;padding:2px 7px;border-radius:6px;vertical-align:1px;background:rgba(255,255,255,.07);color:var(--dim)}.fc.c2{color:#ffd678}.fc.c3{color:#ff9a7a}.sgt small{margin-left:10px;font-weight:400;letter-spacing:0;text-transform:none;opacity:.8}
 .opts.sopt button.on{background:rgba(var(--c),.18);color:#fff;box-shadow:inset 0 0 0 1px rgba(var(--c),.6)}
 .sbtn{padding:9px 18px;min-width:96px}
 body.touch .srow2.nt{display:none}
@@ -484,7 +485,7 @@ body:not(.touch) .srow2.to{display:none}
 .sl output{min-width:52px;padding:5px 0;border-radius:8px;text-align:center;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;color:#fff;background:rgba(var(--c),.12);border:1px solid rgba(var(--c),.3)}
 .sl.zero output{color:var(--dim);background:rgba(255,255,255,.04);border-color:var(--line)}
 @media (max-width:560px){.srow2>.sl{grid-column:1/-1;width:auto}.stabs button{padding:8px 10px;gap:6px;font-size:12px}.stabs button svg{display:none}}
-@media (max-width:560px){.srow2{grid-template-columns:36px minmax(0,1fr);row-gap:10px;padding:11px 12px}.sico{width:36px;height:36px}.srow2>.sopt,.srow2>.sbtn{grid-column:1/-1}.opts.sopt button{flex:1}}
+@media (max-width:560px){.srow2{grid-template-columns:36px minmax(0,1fr);row-gap:10px;padding:11px 12px}.sico{width:36px;height:36px}.srow2>.sopt,.srow2>.sbtn{grid-column:1/-1}.opts.sopt button{flex:1;padding:8px 4px}.opts.q5{width:auto}}
 /* phone garage: the details card is a bottom sheet so nothing jumps when you tap */
 @media (max-width:900px) and (min-height:521px){
 #hangar .garage{grid-template-rows:repeat(3,max-content);grid-template-areas:"c c" "l r" "b b";padding-bottom:16px}
@@ -643,42 +644,44 @@ body:not(.touch) .srow2.to{display:none}
   <div class="list ctr a2" style="margin-top:12px"><div class="setl">
 <div class="spane" data-pane="audio">
 <div class="sgt">Volume</div>
-<div class="srow2" style="--c:143,255,214"><div class="sico"><i data-ic="sound"></i></div><div class="stx"><b>Master volume</b><small>Everything you hear.</small></div><label class="sl" data-sl="vm" data-u="%"><input type="range" min="0" max="100" step="5" aria-label="vm"><output></output></label></div>
-<div class="srow2" style="--c:143,255,214"><div class="sico"><i data-ic="music"></i></div><div class="stx"><b>Music</b><small>The soundtrack and the black hole hum.</small></div><label class="sl" data-sl="vmu" data-u="%"><input type="range" min="0" max="100" step="5" aria-label="vmu"><output></output></label></div>
-<div class="srow2" style="--c:143,255,214"><div class="sico"><i data-ic="sfx"></i></div><div class="stx"><b>Sound effects</b><small>Shots, explosions, pickups and menus.</small></div><label class="sl" data-sl="vfx" data-u="%"><input type="range" min="0" max="100" step="5" aria-label="vfx"><output></output></label></div>
+<div class="srow2" style="--c:143,255,214"><div class="sico"><i data-ic="sound"></i></div><div class="stx"><b>Master volume</b><small>Everything you hear.</small></div><div class="opts sopt" data-set="n:vm"><button data-v="0">Off</button><button data-v="25">Quiet</button><button data-v="50">Medium</button><button data-v="75">Loud</button><button data-v="100">Max</button></div></div>
+<div class="srow2" style="--c:143,255,214"><div class="sico"><i data-ic="music"></i></div><div class="stx"><b>Music</b><small>The soundtrack and the black hole hum.</small></div><div class="opts sopt" data-set="n:vmu"><button data-v="0">Off</button><button data-v="25">Quiet</button><button data-v="50">Medium</button><button data-v="75">Loud</button><button data-v="100">Max</button></div></div>
+<div class="srow2" style="--c:143,255,214"><div class="sico"><i data-ic="sfx"></i></div><div class="stx"><b>Sound effects</b><small>Shots, explosions, pickups and menus.</small></div><div class="opts sopt" data-set="n:vfx"><button data-v="0">Off</button><button data-v="25">Quiet</button><button data-v="50">Medium</button><button data-v="75">Loud</button><button data-v="100">Max</button></div></div>
 <div class="sgt">Output</div>
 <div class="srow2" style="--c:143,255,214"><div class="sico"><i data-ic="mute"></i></div><div class="stx"><b>Sound</b><small>Mute everything. M toggles this in game.</small></div><div class="opts sopt" data-set="snd"><button data-v="on">On</button><button data-v="off">Muted</button></div></div>
 </div>
 <div class="spane" data-pane="video">
-<div class="sgt">Performance</div>
-<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Quality</b><small>Auto lowers resolution and glow detail by itself if the game starts to stutter.</small></div><div class="opts sopt" data-set="gfx"><button data-v="auto">Auto</button><button data-v="high">High</button><button data-v="bal">Balanced</button><button data-v="perf">Fast</button></div></div>
-<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="fps"></i></div><div class="stx"><b>FPS counter</b><small>Shows frame rate at the bottom of the screen.</small></div><div class="opts sopt" data-set="fps"><button data-v="off">Off</button><button data-v="on">On</button></div></div>
-<div class="sgt">Film look</div>
+<div class="sgt">Overall quality</div>
+<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Preset</b><small><span id="gfxNow"></span></small></div><div class="opts sopt q5" data-set="gfx"><button data-v="auto">Auto</button><button data-v="fast">Fast</button><button data-v="med">Medium</button><button data-v="high">High</button><button data-v="ultra">Ultra</button></div></div>
+<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="fps"></i></div><div class="stx"><b>FPS counter</b><small>Shows the frame rate at the bottom of the screen.</small></div><div class="opts sopt" data-set="fps"><button data-v="off">Off</button><button data-v="on">On</button></div></div>
+<div class="sgt">Effects, one by one<small>The tag shows how much each one costs in FPS.</small></div>
+<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Resolution<em class="fc c3">Heavy</em></b><small>Sharpness of the picture. Lower levels are sharpened again, and text always stays crisp.</small></div><div class="opts sopt q5" data-set="q:res"><button data-v="1">Fast</button><button data-v="2">Medium</button><button data-v="3">High</button><button data-v="4">Ultra</button></div></div>
+<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Nebula<em class="fc c2">Medium</em></b><small>Clouds of 3D gas behind the arena.</small></div><div class="opts sopt q5" data-set="q:nbv"><button data-v="0">Off</button><button data-v="1">Fast</button><button data-v="2">Medium</button><button data-v="3">High</button><button data-v="4">Ultra</button></div></div>
+<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Gravitational lensing<em class="fc c2">Medium</em></b><small>Black holes bend the space behind them.</small></div><div class="opts sopt q5" data-set="q:lens"><button data-v="0">Off</button><button data-v="1">Fast</button><button data-v="2">Medium</button><button data-v="3">High</button><button data-v="4">Ultra</button></div></div>
+<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="bolt"></i></div><div class="stx"><b>Fluid explosions<em class="fc c2">Medium</em></b><small>Fire and smoke that really flow. Off leaves only sparks.</small></div><div class="opts sopt q5" data-set="q:flu"><button data-v="0">Off</button><button data-v="1">Fast</button><button data-v="2">Medium</button><button data-v="3">High</button><button data-v="4">Ultra</button></div></div>
+<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="bolt"></i></div><div class="stx"><b>Light rays<em class="fc c2">Medium</em></b><small>Beams and shadows in the dust around black holes.</small></div><div class="opts sopt q5" data-set="q:vol"><button data-v="0">Off</button><button data-v="1">Fast</button><button data-v="2">Medium</button><button data-v="3">High</button><button data-v="4">Ultra</button></div></div>
+<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="bolt"></i></div><div class="stx"><b>Glow<em class="fc c2">Medium</em></b><small>Bloom around shots, engines, explosions and black holes.</small></div><div class="opts sopt q5" data-set="q:blm"><button data-v="0">Off</button><button data-v="1">Fast</button><button data-v="2">Medium</button><button data-v="3">High</button><button data-v="4">Ultra</button></div></div>
+<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="bolt"></i></div><div class="stx"><b>Dynamic lights<em class="fc c2">Medium</em></b><small>Shots and explosions light up asteroids and ships.</small></div><div class="opts sopt q5" data-set="q:dyn"><button data-v="0">Off</button><button data-v="1">Fast</button><button data-v="2">Medium</button><button data-v="3">High</button><button data-v="4">Ultra</button></div></div>
+<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Shadows<em class="fc c1">Light</em></b><small>Soft contact shadows where objects come close together.</small></div><div class="opts sopt q5" data-set="q:ao"><button data-v="0">Off</button><button data-v="1">Fast</button><button data-v="2">Medium</button><button data-v="3">High</button><button data-v="4">Ultra</button></div></div>
+<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>3D models<em class="fc c1">Light</em></b><small>How finely ships, enemies and orbs are drawn. Flat is the old drawn look.</small></div><div class="opts sopt q5" data-set="q:m3d"><button data-v="0">Flat</button><button data-v="1">Fast</button><button data-v="2">Medium</button><button data-v="3">High</button><button data-v="4">Ultra</button></div></div>
+<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Asteroid surfaces<em class="fc c1">Light</em></b><small>Detail of rock, metal, ice and glass. Plain turns the materials off.</small></div><div class="opts sopt q5" data-set="q:pbr"><button data-v="0">Plain</button><button data-v="1">Fast</button><button data-v="2">Medium</button><button data-v="3">High</button><button data-v="4">Ultra</button></div></div>
+<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="bolt"></i></div><div class="stx"><b>Particles<em class="fc c2">Medium</em></b><small>Sparks, stars, the disk around the hole and the particles the giant bosses are made of.</small></div><div class="opts sopt q5" data-set="q:prt"><button data-v="1">Fast</button><button data-v="2">Medium</button><button data-v="3">High</button><button data-v="4">Ultra</button></div></div>
+<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Background asteroids<em class="fc c1">Light</em></b><small>The drifting field behind the arena. Scenery only.</small></div><div class="opts sopt q5" data-set="q:bgd"><button data-v="0">Off</button><button data-v="1">Fast</button><button data-v="2">Medium</button><button data-v="3">High</button><button data-v="4">Ultra</button></div></div>
+<div class="sgt">Film look<small>These are taste, they cost next to nothing.</small></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Colour grade</b><small>The overall mood of the picture.</small></div><div class="opts sopt" data-set="clook"><button data-v="off">Off</button><button data-v="cinema">Cinema</button><button data-v="warm">Warm</button><button data-v="cold">Cold</button><button data-v="noir">Noir</button></div></div>
-<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Film grain</b><small>Fine moving grain, like real film.</small></div><label class="sl" data-sl="grn" data-u="%"><input type="range" min="0" max="200" step="10" aria-label="grn"><output></output></label></div>
-<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Cinematic bars</b><small>Black bars when a boss arrives and when you jump between sectors.</small></div><div class="opts sopt" data-set="bars"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
-<div class="sgt">Effects</div>
-<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="shake"></i></div><div class="stx"><b>Screen shake</b><small>Camera shake on explosions and hits. 0% turns it off.</small></div><label class="sl" data-sl="shk" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="shk"><output></output></label></div>
-<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="bolt"></i></div><div class="stx"><b>Glow</b><small>How strongly lights bloom: shots, engines, explosions, magma and black holes.</small></div><label class="sl" data-sl="blm" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="blm"><output></output></label></div>
-<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Gravitational lensing</b><small>Black holes bend the space behind them. Off on Fast quality.</small></div><label class="sl" data-sl="lens" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="lens"><output></output></label></div>
-<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="bolt"></i></div><div class="stx"><b>Fluid explosions</b><small>Fire and smoke that really flow, around rocks and into black holes. At 0 you get sparks only. Off on Fast quality.</small></div><label class="sl" data-sl="flu" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="flu"><output></output></label></div>
-<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="bolt"></i></div><div class="stx"><b>Dynamic lights</b><small>Shots, explosions and engines light up asteroids and ships. Off on Fast quality.</small></div><label class="sl" data-sl="dyn" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="dyn"><output></output></label></div>
-<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Nebula</b><small>Clouds of 3D gas with real depth and light. At 0 you get the old flat backdrop. Off on Fast quality.</small></div><label class="sl" data-sl="nbv" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="nbv"><output></output></label></div>
-<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="bolt"></i></div><div class="stx"><b>Light rays</b><small>Beams and shadows in the dust around black holes. Off on Fast quality.</small></div><label class="sl" data-sl="vol" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="vol"><output></output></label></div>
-<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>3D ships, enemies and orbs</b><small>Real lit 3D models. Flat uses the old drawn look.</small></div><div class="opts sopt" data-set="m3d"><button data-v="on">3D</button><button data-v="off">Flat</button></div></div>
-<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Asteroid surfaces</b><small>PBR lights rock, metal, ice and glass like real materials. Fast quality always uses Simple.</small></div><div class="opts sopt" data-set="pbr"><button data-v="on">PBR</button><button data-v="off">Simple</button></div></div>
-<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Ambient occlusion</b><small>Soft contact shadows under objects and where they come close together.</small></div><label class="sl" data-sl="ao" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="ao"><output></output></label></div>
-<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Background asteroids</b><small>The drifting field behind the arena. It is scenery only, you cannot hit it.</small></div><label class="sl" data-sl="bgd" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="bgd"><output></output></label></div>
-<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="bolt"></i></div><div class="stx"><b>Screen flashes</b><small>Full-screen flashes from hits, bombs and big moments. Lower it if bright flashes bother you.</small></div><label class="sl" data-sl="fls" data-u="%"><input type="range" min="0" max="100" step="10" aria-label="fls"><output></output></label></div>
+<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Film grain</b><small>Fine moving grain, like real film.</small></div><div class="opts sopt" data-set="n:grn"><button data-v="0">Off</button><button data-v="50">Light</button><button data-v="100">Normal</button><button data-v="200">Strong</button></div></div>
+<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Cinematic bars</b><small>Black bars when a boss arrives and when you jump between sectors.</small></div><div class="opts sopt" data-set="bars"><button data-v="off">Off</button><button data-v="on">On</button></div></div>
+<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="shake"></i></div><div class="stx"><b>Screen shake</b><small>Camera shake on explosions and hits.</small></div><div class="opts sopt" data-set="n:shk"><button data-v="0">Off</button><button data-v="50">Low</button><button data-v="100">Normal</button><button data-v="150">Strong</button></div></div>
+<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="bolt"></i></div><div class="stx"><b>Screen flashes</b><small>Full-screen flashes from hits and bombs. Lower it if bright flashes bother you.</small></div><div class="opts sopt" data-set="n:fls"><button data-v="0">Off</button><button data-v="50">Low</button><button data-v="100">Normal</button></div></div>
 </div>
 <div class="spane" data-pane="ctrl">
 <div class="sgt">Camera</div>
-<div class="srow2" style="--c:120,230,255"><div class="sico"><i data-ic="camera"></i></div><div class="stx"><b>View</b><small>Follow ship keeps you centred in a big round arena. Fixed fits the whole arena on one screen. Applies from your next run.</small></div><div class="opts sopt" data-set="cam"><button data-v="follow">Follow ship</button><button data-v="fixed">Fixed</button></div></div>
+<div class="srow2" style="--c:120,230,255"><div class="sico"><i data-ic="camera"></i></div><div class="stx"><b>View</b><small>Follow ship keeps you centred in a big round arena. Fixed fits the whole arena on one screen. Works right away. Multiplayer always follows your ship.</small></div><div class="opts sopt" data-set="cam"><button data-v="follow">Follow ship</button><button data-v="fixed">Fixed</button></div></div>
 <div class="srow2 nt" style="--c:120,230,255"><div class="sico"><i data-ic="look"></i></div><div class="stx"><b>Look toward cursor</b><small>Mouse only. Tap Space to re-centre, hold Space to keep the ship centred.</small></div><div class="opts sopt" data-set="look"><button data-v="off">Off</button><button data-v="on">On</button></div></div>
-<div class="srow2 nt" style="--c:120,230,255"><div class="sico"><i data-ic="look"></i></div><div class="stx"><b>Look-ahead distance</b><small>How far the camera leans toward the cursor when Look toward cursor is on.</small></div><label class="sl" data-sl="lk" data-u="%"><input type="range" min="25" max="150" step="5" aria-label="lk"><output></output></label></div>
+<div class="srow2 nt" style="--c:120,230,255"><div class="sico"><i data-ic="look"></i></div><div class="stx"><b>Look-ahead distance</b><small>How far the camera leans toward the cursor when Look toward cursor is on.</small></div><div class="opts sopt" data-set="n:lk"><button data-v="60">Short</button><button data-v="100">Normal</button><button data-v="140">Far</button></div></div>
 <div class="sgt">Aim</div>
-<div class="srow2 nt" style="--c:120,230,255"><div class="sico"><i data-ic="look"></i></div><div class="stx"><b>Crosshair size</b><small>Size of the in-game aim reticle.</small></div><label class="sl" data-sl="ret" data-u="%"><input type="range" min="60" max="180" step="10" aria-label="ret"><output></output></label></div>
-<div class="srow2 to" style="--c:120,230,255"><div class="sico"><i data-ic="stick"></i></div><div class="stx"><b>Stick sensitivity</b><small>How far you drag the move stick to reach full speed. Higher reacts faster.</small></div><label class="sl" data-sl="stk" data-u="%"><input type="range" min="50" max="200" step="10" aria-label="stk"><output></output></label></div>
+<div class="srow2 nt" style="--c:120,230,255"><div class="sico"><i data-ic="look"></i></div><div class="stx"><b>Crosshair size</b><small>Size of the in-game aim reticle.</small></div><div class="opts sopt" data-set="n:ret"><button data-v="70">Small</button><button data-v="100">Normal</button><button data-v="140">Large</button><button data-v="180">Huge</button></div></div>
+<div class="srow2 to" style="--c:120,230,255"><div class="sico"><i data-ic="stick"></i></div><div class="stx"><b>Stick sensitivity</b><small>How far you drag the move stick to reach full speed. Higher reacts faster.</small></div><div class="opts sopt" data-set="n:stk"><button data-v="70">Low</button><button data-v="100">Normal</button><button data-v="140">High</button><button data-v="190">Very high</button></div></div>
 <div class="srow2 to" style="--c:120,230,255"><div class="sico"><i data-ic="vib"></i></div><div class="stx"><b>Vibration</b><small>Haptic buzz on hits and bombs.</small></div><div class="opts sopt" data-set="vib"><button data-v="on">On</button><button data-v="off">Off</button></div></div>
 </div>
 <div class="spane" data-pane="ui">
@@ -810,9 +813,9 @@ body:not(.touch) .srow2.to{display:none}
 <script>
 'use strict';
 // Versioning: next version -> next whole number (4.00), sub version -> +0.01 (3.01)
-const VERSION = '4.78';
+const VERSION = '4.79';
 const TAU = Math.PI * 2;
-const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const cv = document.getElementById('c'); let ctx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -957,8 +960,21 @@ let save = { abil: {}, abTry: {}, seen: { k: {}, b: {} }, upv: 3, dust: 0, up: {
 const SAVE0 = JSON.stringify(save);
 let lastPacked = '';
 // V4.53 settings: device options with defaults
-const OPT0 = { vm: 100, vmu: 100, vfx: 100, shk: 100, fls: 100, fps: false, lk: 100, ret: 100, stk: 100, vib: true, bgd: 100, pbr: true, blm: 100, vol: 100, look: 'cinema', grn: 100, bars: true, ao: 100, m3d: true, lens: 100, dyn: 100, nbv: 100, flu: 100, tab: 'audio' };
-const O = k => { const o = save.opt || (save.opt = {}); return o[k] ?? OPT0[k]; };
+// ================= QUALITY LEVELS (V4.79) =================
+// every effect has its own level: 0 off, 1 fast, 2 medium, 3 high, 4 ultra. A preset sets them all; changing one makes it
+// 'custom'. 'auto' starts at high and steps down when frames run slow (gfxAuto 0..3, 3 = the lightest mix there is).
+const QKEYS = ['res', 'nbv', 'lens', 'flu', 'vol', 'blm', 'dyn', 'ao', 'm3d', 'pbr', 'prt', 'bgd'], QSET = new Set(QKEYS), QPRE = { fast: 1, med: 2, high: 3, ultra: 4 };
+const QMIN = { res: 0, nbv: 1, lens: 0, flu: 0, vol: 0, blm: 1, dyn: 0, ao: 0, m3d: 1, pbr: 0, prt: 1, bgd: 0 };
+function gfxMode() {
+  if (typeof save === 'undefined' || !save) return 'high'; const o = save.opt;
+  if (o && !o.qv) { // settings from before V4.79: percentages. Whatever was switched off stays off
+    o.qv = 1; const p = { bal: 2, perf: 1 }[save.gfx] || 3, off = QKEYS.filter(k => k in o && !o[k]); if (off.length) { save.gfx = 'custom'; o.q = {}; for (const k of QKEYS) o.q[k] = off.includes(k) ? 0 : p; } for (const k of QKEYS) delete o[k];
+  }
+  const m = save.gfx || 'auto'; return m === 'bal' ? 'med' : m === 'perf' ? 'fast' : m;
+}
+function lvl(k) { const m = gfxMode(); if (m === 'custom') { const q = save.opt && save.opt.q; return q && q[k] != null ? q[k] : 3; } const p = m === 'auto' ? 3 - gfxAuto : QPRE[m] || 3; return p > 0 ? p : QMIN[k]; }
+const OPT0 = { vm: 100, vmu: 100, vfx: 100, shk: 100, fls: 100, fps: false, lk: 100, ret: 100, stk: 100, vib: true, qv: 1, look: 'cinema', grn: 100, bars: true, tab: 'audio' };
+const O = k => { if (QSET.has(k)) return lvl(k) ? 100 : 0; const o = save.opt || (save.opt = {}); return o[k] ?? OPT0[k]; };
 function loadSave() {
   try {
     const s = JSON.parse(localStorage.getItem('eh_save2') || 'null');
@@ -1278,7 +1294,7 @@ function shipMesh(shape, rk, lw) {
   return { v: out, solid };
 }
 let r3s = null, r3b = null, r3try = false, shipPose = null, r3frame = 0;
-const on3D = () => O('m3d') && gfxTier() < 3;
+const on3D = () => lvl('m3d') > 0, ms3 = () => [1, 0.75, 0.9, 1, 1.3][lvl('m3d')];
 function get3D(px, big) {
   if (!r3try) { r3try = true; try { r3s = new R3(256, 0.95); r3b = new R3(1024, 0.55); } catch (e) { r3s = r3b = null; } }
   const r = px <= 256 && !big ? r3s : r3b; return r && r.ok ? r : null;
@@ -1288,7 +1304,7 @@ const FX3 = { magma: 1, circuit: 2, cloud: 3, rainbow: 4, ghost: 5, hole: 6, cor
 // draws the hull of a ship; c is already moved to the ship. Returns false when 3D is off so the flat version can take over
 function ship3D(c, sk, ang, k, t, pods) {
   if (!on3D()) return false;
-  const T = c.getTransform(), sc = Math.hypot(T.a, T.b), half = 31 * k, px = Math.min(1024, Math.max(16, Math.ceil(half * 2 * sc))), r = get3D(px, k > 1.5 && !(shipPose && shipPose.thumb)); if (!r) return false;
+  const T = c.getTransform(), sc = Math.hypot(T.a, T.b), half = 31 * k, px = Math.min(1024, Math.max(16, Math.ceil(half * 2 * sc * ms3()))), r = get3D(px, k > 1.5 && !(shipPose && shipPose.thumb)); if (!r) return false;
   const g = r.g, q = r.S, u = q.u, m = r.ship(sk.shape, RRANK[sk.rar] || 0), W_ = shipPose || {}, ro = W_.roll || 0, pi = W_.pitch || 0;
   r.begin(px); g.useProgram(q.p); g.bindVertexArray(m.v); g.enable(g.DEPTH_TEST); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
   const ca = Math.cos(ang), sa = Math.sin(ang), cr = Math.cos(ro), sr = Math.sin(ro), cp = Math.cos(pi), sp = Math.sin(pi);
@@ -1308,7 +1324,7 @@ const OK3 = { void: 0, stellar: 1, quasar: 2, holy: 3 }, orbCache = new Map();
 // draws an orb around (0, 0). Small ones in the galaxy share one picture per type and frame
 function orb3D(c, r, kind, a, b, t, power, share) {
   if (!on3D()) return false;
-  const T = c.getTransform(), sc = Math.hypot(T.a, T.b), px = Math.min(1024, Math.max(24, Math.ceil(r * 4 * sc * (share ? 1 : 1.7)))), key = share && kind + '|' + a + '|' + b + '|' + (px + 7 >> 3);
+  const T = c.getTransform(), sc = Math.hypot(T.a, T.b), px = Math.min(1024, Math.max(24, Math.ceil(r * 4 * sc * ms3() * (share ? 1 : 1.7)))), key = share && kind + '|' + a + '|' + b + '|' + (px + 7 >> 3);
   if (share) { const h = orbCache.get(key); if (h && h.f === rtime) { c.drawImage(h.c, -r * 2, -r * 2, r * 4, r * 4); return true; } }
   const R = get3D(px); if (!R) return false; const g = R.g, q = R.O, u = q.u;
   R.begin(px); g.useProgram(q.p); g.bindVertexArray(R.qv); g.disable(g.DEPTH_TEST); g.disable(g.BLEND);
@@ -1324,7 +1340,7 @@ function orb3D(c, r, kind, a, b, t, power, share) {
 // The finished background around each hole goes through a shader that applies exactly that. Real objects are never
 // moved, that would make you miss; they only show up as bent ghost images inside the ring.
 const FLN = `#version 300 es
-precision highp float; in vec2 p; out vec4 o; uniform sampler2D uT0,uT1; uniform vec3 uC,uN; uniform vec2 uCam; uniform float uE,uR,uH,uS,uTm,uSpin,uWr,uWa,uObj,uPx;
+precision highp float; in vec2 p; out vec4 o; uniform sampler2D uT0,uT1; uniform vec3 uC,uN; uniform vec2 uCam; uniform float uLow,uE,uR,uH,uS,uTm,uSpin,uWr,uWa,uObj,uPx;
 float h2(vec2 q){ q=fract(q*vec2(123.34,456.21)); q+=dot(q,q+45.32); return fract(q.x*q.y); }
 float ns(vec2 q){ vec2 i=floor(q),f=fract(q); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+1.),f.x),f.y); }
 float fb(vec2 q){ float s=0.,a=.5; for(int i=0;i<4;i++){ s+=a*ns(q); q=mat2(.8,.6,-.6,.8)*q*2.03+3.1; a*=.5; } return s; }
@@ -1337,11 +1353,11 @@ void main(){
     float u4=pow(uE/r,4.); if(uS>0.) gain=mix(1.,min(1./max(abs(1.-u4),.05),3.),.6*w); }
   vec2 uv=.5+q/(2.*uR); vec3 col=texture(uT0,clamp(uv,.002,.998)).rgb*gain;
   if(uWa<=0.){
-    vec2 wq=q+uCam*.12; float near=smoothstep(uE*4.,uE*1.15,r); // faint far galaxies, so there is something to bend
+    float near=smoothstep(uE*4.,uE*1.15,r)*smoothstep(uH*.9,uH*1.5,r); if(near>.002&&uLow<.5){ vec2 wq=q+uCam*.12; // faint far galaxies, so there is something to bend
     vec3 far=stars(wq,uPx*15.,.72)*.55+stars(wq+91.,uPx*27.,.8)*.9; float f=fb(wq/(uE*.62)),f2=fb(wq/(uE*.2)+f*3.); far+=mix(uN,uC,f2)*pow(f*f2*1.75,3.)*.42;
-    col+=far*near*min(gain,1.8)*smoothstep(uH*.9,uH*1.5,r);
+    col+=far*near*min(gain,1.8); }
     float in1=smoothstep(uE*1.03,uE*.9,r)*smoothstep(uH*.95,uH*1.25,r)*uObj; if(in1>0.){ vec4 g=texture(uT1,clamp(uv,.002,.998)); col=mix(col,col*(1.-g.a)+g.rgb,in1*.6); }
-    float an=atan(P.y,P.x),k=(r-uE)/(uE*.03); if(uS>0.) col+=mix(uC,vec3(1.),.4)*exp(-k*k)*(.05+.22*pow(fb(vec2(cos(an),sin(an))*2.2+uTm*.05),2.)); }
+    float an=atan(P.y,P.x),k=(r-uE)/(uE*.03); if(uS>0.&&abs(k)<4.) col+=mix(uC,vec3(1.),.4)*exp(-k*k)*(.05+.22*pow(fb(vec2(cos(an),sin(an))*2.2+uTm*.05),2.)); }
   float al=uWa>0.?smoothstep(uR,uR*.9,r)*exp(-pow((r-uWr)/(uR*.17),2.)):smoothstep(uR,uR*.72,r); o=vec4(col*al,al); }`;
 let LN = null, lnTry = false; const lnA = document.createElement('canvas'), lxA = lnA.getContext('2d'), lnO = document.createElement('canvas'), lxO = lnO.getContext('2d');
 function lensGL() {
@@ -1359,7 +1375,7 @@ function lensGL() {
   } catch (e) { LN = null; }
   return LN && LN.ok ? LN : null;
 }
-const lensOn = () => O('lens') > 0 && gfxTier() < 2 && mode !== 'warp' && !!lensGL();
+const lensOn = () => lvl('lens') > 0 && mode !== 'warp' && !!lensGL();
 // everything near the hole that could throw a bent image, in the same square as the background
 function lensGhosts(x, y, R, n) {
   if (lnO.width !== n) lnO.width = lnO.height = n; const g = lxO, q = n / (2 * R); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, n, n); g.setTransform(q, 0, 0, q, n / 2 - x * q, n / 2 - y * q); let any = false;
@@ -1378,10 +1394,10 @@ function lensGhosts(x, y, R, n) {
 }
 function drawLens() {
   if (!lensOn()) return; const L = lensGL(), g = L.g, u = L.u, amt = O('lens') / 100, world = gmode === 'world' && ow && mode === 'play', list = [];
-  const M = ctx.getTransform(), cap = LOW ? 512 : 1024;
+  const M = ctx.getTransform(), LV = lvl('lens'), cap = Math.min(LOW ? 512 : 4096, [0, 320, 512, 1024, 1536][LV]);
   if (world) { for (const h of owHoles) { if (h.big && ow.wb) continue; const E = h.rh * (h.big ? 1.85 : 2.3) * Math.sqrt(amt), R = Math.min(E * 4, Math.max(E * 1.9, 620)); if (Math.abs(h.x - camX) < W / 2 + R && Math.abs(h.y - camY) < H / 2 + R) list.push({ x: h.x, y: h.y, E, R, h: h.rh, s: h.white ? -0.6 : 1, th: holeTheme(h), d: Math.hypot(h.x - camX, h.y - camY) }); } if (ow.wb && !ow.wb.out && ow.wb.k === 'a') { const E = ow.wb.o.R * 1.7 * Math.sqrt(amt); list.push({ x: 0, y: 0, E, R: Math.max(E * 2, 600), h: ow.wb.o.R, s: 1, d: 0 }); } }
   else { const E = rh * 3.5 * Math.sqrt(amt); list.push({ x: CX, y: CY, E, R: E * 4.2, h: rh, s: 1, d: 0 }); }
-  list.sort((a, b) => a.d - b.d); list.length = Math.min(list.length, gfxTier() ? 1 : 3);
+  list.sort((a, b) => a.d - b.d); list.length = Math.min(list.length, [0, 1, 1, 3, 4][LV]);
   if (bw && bw.r < bw.max) list.push({ x: bw.x, y: bw.y, E: 1, R: Math.min(620, bw.max * 1.15), h: 0, s: 0, wr: bw.r, wa: 26 * U * amt * (1 - bw.r / bw.max) });
   { const a = finAge() - WB_DIE; if (a > 0 && a < 1.5) { const wr = 60 * U + a * 820 * U; list.push({ x: 0, y: 0, E: 1, R: Math.min(1150, wr + 130 * U), h: 0, s: 0, wr, wa: 74 * U * amt * Math.pow(1 - a / 1.5, 1.3) }); } }
   for (const l of list) {
@@ -1390,10 +1406,11 @@ function drawLens() {
     const D = Math.ceil(l.R * 2 * DPR), n = Math.min(cap, D), X = Math.round(sx * DPR + M.e - D / 2), Y = Math.round(sy * DPR + M.f - D / 2);
     if (lnA.width !== n) lnA.width = lnA.height = n; lxA.globalCompositeOperation = 'source-over'; lxA.fillStyle = '#000'; lxA.fillRect(0, 0, n, n); lxA.drawImage(cv, X, Y, D, D, 0, 0, n, n);
     if (L.c.width !== n) L.c.width = L.c.height = n; g.viewport(0, 0, n, n);
-    const on = Math.min(512, n), obj = !l.wa && l.s > 0 && mode === 'play' && lensGhosts(l.x, l.y, l.R, on);
+    const on = Math.min(512, n), obj = LV > 1 && !l.wa && l.s > 0 && mode === 'play' && lensGhosts(l.x, l.y, l.R, on);
     g.activeTexture(g.TEXTURE0); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, lnA); if (obj) { g.activeTexture(g.TEXTURE1); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, lnO); }
     const c3 = s => s.split(',').map(v => v / 255); const LT = l.th || TH; g.uniform3fv(u.uC, c3(LT.glow[0])); g.uniform3fv(u.uN, c3((LT.neb && LT.neb[0]) || LT.glow[1]));
-    g.uniform2f(u.uCam, camX, -camY); g.uniform1f(u.uE, l.E); g.uniform1f(u.uR, l.R); g.uniform1f(u.uH, l.h); g.uniform1f(u.uS, l.s); g.uniform1f(u.uTm, rtime % 1000); g.uniform1f(u.uSpin, 0.3); g.uniform1f(u.uWr, l.wr || 0); g.uniform1f(u.uWa, l.wa || 0); g.uniform1f(u.uObj, obj ? 1 : 0); g.uniform1f(u.uPx, Math.max(1, 1.15 * l.R * 2 / n));
+    g.uniform2f(u.uCam, camX, -camY); g.uniform1f(u.uLow, LV < 2 ? 1 : 0); g.uniform1f(u.uE, l.E); g.uniform1f(u.uR, l.R); g.uniform1f(u.uH, l.h); g.uniform1f(u.uS, l.s); g.uniform1f(u.uTm, rtime % 1000); g.uniform1f(u.uSpin, 0.3); g.uniform1f(u.uWr, l.wr || 0); g.uniform1f(u.uWa, l.wa || 0); g.uniform1f(u.uObj, obj ? 1 : 0); g.uniform1f(u.uPx, Math.max(1, 1.15 * l.R * 2 / n));
+    { const k = n / D, x0 = Math.max(0, Math.floor(-X * k)), x1 = Math.min(n, Math.ceil((cv.width - X) * k)), y0 = Math.max(0, Math.floor(-Y * k)), y1 = Math.min(n, Math.ceil((cv.height - Y) * k)); if (x1 <= x0 || y1 <= y0) continue; g.enable(g.SCISSOR_TEST); g.scissor(x0, n - y1, x1 - x0, y1 - y0); } // only the part that is on screen
     g.disable(g.BLEND); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(L.c, 0, 0, n, n, X, Y, D, D); ctx.restore();
   }
@@ -1447,22 +1464,22 @@ function nebGL() {
       g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_3D, dm); g.texImage3D(g.TEXTURE_3D, 0, g.RGBA8, 1, 1, 1, 0, g.RGBA, g.UNSIGNED_BYTE, null); for (const k of [g.TEXTURE_MIN_FILTER, g.TEXTURE_MAG_FILTER]) g.texParameteri(g.TEXTURE_3D, k, g.NEAREST);
       g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_3D, t3); g.texStorage3D(g.TEXTURE_3D, 1, g.RGBA8, n, n, n); for (const k of [g.TEXTURE_MIN_FILTER, g.TEXTURE_MAG_FILTER]) g.texParameteri(g.TEXTURE_3D, k, g.LINEAR);
       g.bindFramebuffer(g.FRAMEBUFFER, NB.fb); g.viewport(0, 0, n, n); g.uniform1i(u.uMode, 0); for (let i = 0; i < n; i++) { g.framebufferTextureLayer(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, t3, 0, i); if (!i && g.checkFramebufferStatus(g.FRAMEBUFFER) !== g.FRAMEBUFFER_COMPLETE) return false; g.uniform1f(u.uZ, (i + 0.5) / n); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); }
-      g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, NB.t2, 0); g.uniform1i(u.uN, 2); NB.w = 0; NB.f = -1; return true;
+      g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, NB.t2, 0); g.uniform1i(u.uN, 2); NB.w = 0; NB.f = -1; NB.job = null; return true;
     };
     NB = { c, g, ok: false }; NB.ok = init(); c.addEventListener('webglcontextlost', e => { e.preventDefault(); NB.ok = false; }); c.addEventListener('webglcontextrestored', () => { NB.ok = init(); });
   } catch (e) { NB = null; }
   return NB && NB.ok ? NB : null;
 }
-const nebOn = () => O('nbv') > 0 && gfxTier() < 2 && !!nebGL();
+const nebOn = () => lvl('nbv') > 0 && !!nebGL();
 // every sector has its own weather: [how empty, how ragged, how thick, stretch]
 const NBW = [[0.52, 1, 2.6, 1], [0.5, 1.35, 3, 0.75], [0.54, 0.7, 2.2, 0.45], [0.48, 1.1, 3, 1], [0.5, 1.3, 3.6, 0.7], [0.56, 0.8, 2, 0.5], [0.54, 0.6, 1.9, 0.6], [0.47, 1.25, 3.2, 0.9], [0.5, 0.9, 3.4, 1.5], [0.48, 1.2, 3, 0.8]];
-let nbTick = 0;
 function drawNebula() {
-  const N = NB, g = N.g, u = N.u, t = gfxTier(), M = 1.06, every = t ? 3 : 2; // a little larger than the screen so it can slide
-  const w = Math.round(Math.min(t ? 300 : 440, W / 3)), h = Math.max(2, Math.round(w * H / W)), wd = gmode === 'world' && ow, key = (wd ? 'world' : TH.name) + w + 'x' + h + O('nbv');
+  const N = NB, g = N.g, u = N.u, lv = lvl('nbv'), M = 1.06, hz = [0, 14, 22, 32, 60][lv], sl = [1, 2, 3, 3, 2][lv]; // a little larger than the screen so it can slide
+  const w = Math.round(Math.min([0, 220, 310, 440, 680][lv], W / [3, 5, 4, 3, 2.2][lv])), h = Math.max(2, Math.round(w * H / W)), wd = gmode === 'world' && ow, key = (wd ? 'world' : TH.name) + w + 'x' + h;
   const jump = Math.hypot(camX - N.cx, camY - N.cy) > 90 * U;
-  if (N.key !== key || !(N.f >= 0) || jump || ++nbTick % every === 0) {
-    N.key = key; N.f = rtime; N.cx = camX; N.cy = camY; const P = 0.5 / H, wb = gmode === 'world' && ow && ow.wb, li = s => s.split(',').map(v => Math.pow(v / 255, 2.2)), so = wd ? (ow.seed >>> 0) % 40 : sector, cam = [camX * P + so * 1.7, -camY * P + so * 0.9], S = (x, y) => [(x - camX) / H * 2, -(y - camY) / H * 2];
+  const now_ = N.key !== key || !(N.f >= 0) || jump;
+  if (now_ || (!N.job && rtime - N.f >= 1 / hz - 0.002)) {
+    N.key = key; N.f = rtime; N.job = { i: 0, n: now_ ? 1 : sl, x: camX, y: camY }; const P = 0.5 / H, wb = gmode === 'world' && ow && ow.wb, li = s => s.split(',').map(v => Math.pow(v / 255, 2.2)), so = wd ? (ow.seed >>> 0) % 40 : sector, cam = [camX * P + so * 1.7, -camY * P + so * 0.9], S = (x, y) => [(x - camX) / H * 2, -(y - camY) / H * 2];
     if (N.c.width !== w || N.c.height !== h) { N.c.width = w; N.c.height = h; } if (N.w !== w || N.h !== h) { N.w = w; N.h = h; g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, null); g.bindTexture(g.TEXTURE_2D, N.t2); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, w, h, 0, g.RGBA, g.UNSIGNED_BYTE, null); }
     // the nearest hole is the lamp
     let lx = CX, ly = CY, ls = 1, lc = TH.glow[0]; if (wd) { const Q = nebLamp(N); lx = Q.x; ly = Q.y; ls = Q.s; lc = Q.c; }
@@ -1472,9 +1489,11 @@ function drawNebula() {
     const pts = []; if (O('dyn') > 0) for (const e of dynX) { const f = 1 - (rtime - e.t0) / e.life; if (f > 0 && f <= 1) pts.push([e.x, e.y, Math.min(0.5, e.r / H * 1.1), e.col, e.i * f * f * 0.3]); } if (boss && boss.t0 != null) pts.push([boss.x, boss.y, boss.R * 3 / H, TH.boss, 0.7]); pts.sort((a, b) => b[4] * b[2] - a[4] * a[2]); { const sm = pts.slice(0, 4).reduce((s, q) => s + q[4], 0); if (sm > 0.6) for (const q of pts) q[4] *= 0.6 / sm; } /* one shared budget, however many blasts there are */
     const pv = [], pc = []; for (let i = 0; i < 4; i++) { const q = pts[i]; if (!q) { pv.push(0, 0, 0); pc.push(0, 0, 0); continue; } pv.push(...S(q[0], q[1]), q[2]); li(q[3]).forEach(v => pc.push(v * q[4])); } g.uniform3fv(u['uP[0]'], pv); g.uniform3fv(u['uPC[0]'], pc);
     if (bw) { const b = S(bw.x, bw.y); g.uniform4f(u.uBw, b[0], b[1], Math.max(0.02, bw.r / H * 2), 1 - Math.min(1, bw.r / bw.max)); } else g.uniform4f(u.uBw, 0, 0, 1, 0);
-    g.uniform2fv(u.uCam, cam); g.uniform2f(u.uAsp, W / H * M, M); g.uniform1f(u.uT, rtime % 3000); g.uniform1f(u.uSteps, t ? 18 : 28); g.uniform1f(u.uAmt, O('nbv') / 100 * NS_.amt);
-    g.viewport(0, 0, w, h); g.bindFramebuffer(g.FRAMEBUFFER, N.fb); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, null); g.uniform1i(u.uMode, 1); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
-    g.bindFramebuffer(g.FRAMEBUFFER, null); g.bindTexture(g.TEXTURE_2D, N.t2); g.uniform1i(u.uMode, 2); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+    g.uniform2fv(u.uCam, cam); g.uniform2f(u.uAsp, W / H * M, M); g.uniform1f(u.uT, rtime % 3000); g.uniform1f(u.uSteps, [0, 13, 18, 28, 38][lv]); g.uniform1f(u.uAmt, NS_.amt);
+  }
+  if (N.job) { // a strip per frame, so no single frame carries the whole cloud. It appears when all strips are done
+    const J = N.job, y0 = Math.floor(h * J.i / J.n), y1 = Math.floor(h * ++J.i / J.n); g.enable(g.SCISSOR_TEST); g.scissor(0, y0, w, y1 - y0); g.viewport(0, 0, w, h); g.bindFramebuffer(g.FRAMEBUFFER, N.fb); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, null); g.uniform1i(u.uMode, 1); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); g.disable(g.SCISSOR_TEST);
+    if (J.i >= J.n) { N.job = null; N.cx = J.x; N.cy = J.y; g.bindFramebuffer(g.FRAMEBUFFER, null); g.bindTexture(g.TEXTURE_2D, N.t2); g.uniform1i(u.uMode, 2); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); }
   }
   const k = 0.5 / 3.4, dx = (N.cx - camX) * k, dy = (N.cy - camY) * k; ctx.globalAlpha = 1; ctx.drawImage(N.c, W / 2 * (1 - M) + dx, H / 2 * (1 - M) + dy, W * M, H * M);
 }
@@ -1529,9 +1548,9 @@ function fluidGL() {
   } catch (e) { FL = null; }
   return FL && FL.ok ? FL : null;
 }
-const flOn = () => O('flu') > 0 && gfxTier() < 2 && !!fluidGL();
+const flOn = () => lvl('flu') > 0 && !!fluidGL();
 function flSize() {
-  const g = FL.g, n = gfxTier() || LOW ? 150 : 232, cell = Math.max(W, H * 1.2) * 1.24 / n, vw = Math.ceil(W * 1.24 / cell), vh = Math.ceil(H * 1.24 / cell), K = 3; if (FL.w === vw && FL.h === vh && FL.cell === cell) return;
+  const g = FL.g, lv = lvl('flu'), n = Math.min(LOW ? 150 : 999, [0, 110, 150, 232, 320][lv]), cell = Math.max(W, H * 1.2) * 1.24 / n, vw = Math.ceil(W * 1.24 / cell), vh = Math.ceil(H * 1.24 / cell), K = lv < 2 ? 2 : 3; if (FL.w === vw && FL.h === vh && FL.cell === cell) return;
   FL.w = vw; FL.h = vh; FL.cell = cell; FL.dw = vw * K; FL.dh = vh * K; FL.c.width = FL.dw; FL.c.height = FL.dh;
   for (const k of ['V0', 'V1', 'P0', 'P1', 'Q', 'D0', 'D1']) {
     if (FL[k]) { g.deleteTexture(FL[k].t); g.deleteFramebuffer(FL[k].f); } const d = k[0] === 'D', one = k[0] === 'P' || k === 'Q', w = d ? FL.dw : vw, h = d ? FL.dh : vh, t = g.createTexture(), f = g.createFramebuffer();
@@ -1572,7 +1591,7 @@ function flStep(dt) {
   if (boss) S_.push(boss.x - ox, boss.y - oy, boss.R * 0.9, 0, boss.mvx || 0, boss.mvy || 0, 0, 0); if (ship) S_.push(ship.x - ox, ship.y - oy, 14 * U, 0, ship.vx, ship.vy, 0, 0);
   g.disable(g.BLEND); tx(FL.V0); to(FL.V1); full(1); sw('V'); // whirls
   g.enable(g.BLEND); g.blendFunc(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA); to(FL.V0); inst(3, S_); g.disable(g.BLEND); // things push the gas aside
-  tx(FL.V0); to(FL.Q); full(4); g.bindFramebuffer(g.FRAMEBUFFER, FL.P0.f); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); for (let i = 0, N = gfxTier() ? 14 : 22; i < N; i++) { tx(FL.Q, FL.P0); to(FL.P1); full(5); sw('P'); }
+  tx(FL.V0); to(FL.Q); full(4); g.bindFramebuffer(g.FRAMEBUFFER, FL.P0.f); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); for (let i = 0, N = [0, 9, 14, 22, 30][lvl('flu')]; i < N; i++) { tx(FL.Q, FL.P0); to(FL.P1); full(5); sw('P'); }
   tx(FL.V0, FL.P0); to(FL.V1); full(6); sw('V');
   tx(FL.V0, FL.D0); to(FL.D1); full(7); sw('D'); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE); to(FL.D0); inst(8, D); g.disable(g.BLEND);
 }
@@ -1582,7 +1601,7 @@ function flDraw() {
 }
 function fluid() {
   flShown = false; if (mode !== 'play' && mode !== 'clear') { flT = 0; flE.length = 0; if (FL) FL.ox = null; return; } if (flT <= 0 || !flOn()) return;
-  let dt = flLast < 0 ? 0 : clamp(time - flLast, 0, 0.034); flLast = time; flLoad *= Math.exp(-dt * 2.6); if (dt > 0) { flT -= dt; if (flT <= 0) { FL.ox = null; return; } flStep(dt); if (!FL.ok) return; flDraw(); } if (FL.ox == null) return;
+  let dt = flLast < 0 ? 0 : clamp(time - flLast, 0, 0.04); if (flLast >= 0 && dt < (lvl('flu') < 2 ? 0.031 : 0.0155)) dt = 0; else flLast = time; /* no use in moving gas more often than this */ flLoad *= Math.exp(-dt * 2.6); if (dt > 0) { flT -= dt; if (flT <= 0) { FL.ox = null; return; } flStep(dt); if (!FL.ok) return; flDraw(); } if (FL.ox == null) return;
   flShown = true; const DW = FL.w * FL.cell, DH = FL.h * FL.cell; ctx.globalAlpha = Math.min(1, flT * 1.5); ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(FL.c, FL.ox - DW / 2, FL.oy - DH / 2, DW, DH); ctx.globalAlpha = 1;
 }
 // ================= TRAILS (V4.71) =================
@@ -1797,7 +1816,7 @@ function swarmGL() {
     const init = () => {
       const p = g.createProgram(); for (const [t, s] of [[g.VERTEX_SHADER, VSW], [g.FRAGMENT_SHADER, FSW]]) { const h = g.createShader(t); g.shaderSource(h, s); g.compileShader(h); if (!g.getShaderParameter(h, g.COMPILE_STATUS)) { console.warn('swarm shader', g.getShaderInfoLog(h)); return false; } g.attachShader(p, h); }
       g.transformFeedbackVaryings(p, ['vP', 'vV'], g.INTERLEAVED_ATTRIBS); g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) { console.warn('swarm link', g.getProgramInfoLog(p)); return false; } const u = SW.u = {}; for (let i = 0, n = g.getProgramParameter(p, g.ACTIVE_UNIFORMS); i < n; i++) { const a = g.getActiveUniform(p, i); u[a.name.replace('[0]', '')] = g.getUniformLocation(p, a.name); } SW.p = p;
-      SW.max = 46000; SW.b = [0, 1].map(() => { const v = g.createVertexArray(), b = g.createBuffer(); g.bindVertexArray(v); g.bindBuffer(g.ARRAY_BUFFER, b); g.bufferData(g.ARRAY_BUFFER, SW.max * 24, g.DYNAMIC_COPY); for (const i of [0, 1]) { g.enableVertexAttribArray(i); g.vertexAttribPointer(i, 3, g.FLOAT, false, 24, i * 12); } return { v, b }; }); g.bindVertexArray(null); g.bindBuffer(g.ARRAY_BUFFER, null); SW.tf = g.createTransformFeedback(); SW.of = null; return true;
+      SW.max = 90000; SW.b = [0, 1].map(() => { const v = g.createVertexArray(), b = g.createBuffer(); g.bindVertexArray(v); g.bindBuffer(g.ARRAY_BUFFER, b); g.bufferData(g.ARRAY_BUFFER, SW.max * 24, g.DYNAMIC_COPY); for (const i of [0, 1]) { g.enableVertexAttribArray(i); g.vertexAttribPointer(i, 3, g.FLOAT, false, 24, i * 12); } return { v, b }; }); g.bindVertexArray(null); g.bindBuffer(g.ARRAY_BUFFER, null); SW.tf = g.createTransformFeedback(); SW.of = null; return true;
     };
     SW = { c, g, ok: false }; SW.ok = init(); c.addEventListener('webglcontextlost', e => { e.preventDefault(); SW.ok = false; }); c.addEventListener('webglcontextrestored', () => { SW.ok = init(); });
   } catch (e) { SW = null; }
@@ -1807,7 +1826,7 @@ function swarmGL() {
 function swarmHit(x, y, pw = 1, wide = 1) { const B = gmode === 'world' && ow && ow.wb; if (!B) return; const L = B.imp || (B.imp = []), R = B.o.R; if (L.length && rtime - L[L.length - 1].t < 0.05) return; const l = Math.hypot(x, y) || 1, k = Math.min(1.02, l / R) / l; L.push({ x: x * k, y: y * k, z: rand(0.05, 0.45), t: rtime, pw, w: 46 / (wide * wide) }); if (L.length > 10) L.shift(); }
 // blast: undefined during the fight and the build-up, seconds since the supernova after it
 function swarm3D(B, pw, blast, fade = 1) {
-  if (!on3D()) return false; const S = swarmGL(); if (!S) return false; const g = S.g, u = S.u, R = B.o.R, t = time % 3000, anti = B.k === 'a', T = gfxTier(), M = ctx.getTransform(), sc = Math.hypot(M.a, M.b), N = LOW ? 17000 : T ? 22000 : S.max;
+  if (!on3D()) return false; const S = swarmGL(); if (!S) return false; const g = S.g, u = S.u, R = B.o.R, t = time % 3000, anti = B.k === 'a', PL = lvl('prt'), T = PL < 3, M = ctx.getTransform(), sc = Math.hypot(M.a, M.b), N = Math.min(LOW ? 17000 : S.max, [0, 14000, 22000, 46000, 90000][PL]);
   const view = blast == null ? 2.7 : 4.6, half = R * view, px = Math.min(LOW || T ? 900 : 1500, Math.max(64, Math.ceil(half * 2 * sc))), dt = clamp(rtime - (S.lt || rtime), 0, 0.1); S.lt = rtime; if (S.c.width < px || S.c.width > px * 1.5) S.c.width = S.c.height = px; const sz = S.c.width;
   let mode = blast == null ? 0 : 3; if (S.of !== B) { S.of = B; S.bl = false; mode = blast == null ? 1 : 2; if (blast != null) S.bl = true; B._sw = B.stage; } else if (blast != null && !S.bl) { S.bl = true; mode = 2; }
   g.useProgram(S.p); const rot = m3(rY(t * (anti ? -0.16 : 0.12)), m3(rX(0.42 + 0.06 * Math.sin(t * 0.23)), rZ(-0.18 + 0.05 * Math.sin(t * 0.17)))); g.uniformMatrix3fv(u.uR, false, rot);
@@ -1817,7 +1836,7 @@ function swarm3D(B, pw, blast, fade = 1) {
   const cv = fall < 0 ? 0 : die >= 0 ? clamp((die - (anti ? 0.45 : 0.25)) / 0.45, 0, 1) : sa < FB ? clamp((sa - 0.25) / 0.4, 0, 1) : Math.max(0, 1 - (sa - FB) / 0.8); // how empty the shell is, for the glow
   B._cv = cv;
   B._sw = B._sw == null ? B.stage : lerp(B._sw, B.stage + (B.out ? 1 : 0), sa < FB ? 0 : Math.min(1, dt * (sa < 3 ? 4 : 1.6)));
-  g.uniform1f(u.uSt, clamp((B._sw - 1) / 2, 0, 1.4)); g.uniform1f(u.uT, t); g.uniform1f(u.uAnti, anti ? 1 : 0); g.uniform1f(u.uView, view); g.uniform1f(u.uPx, Math.max(1.5, 1.75 * sz / (half * 2) * Math.max(1, U))); g.uniform1f(u.uPw, pw); g.uniform1f(u.uFade, fade); g.uniform1f(u.uFlash, B.o.hit > 0 ? 1 : B.inv > 0 ? clamp(B.inv, 0, 1) : 0);
+  g.uniform1f(u.uSt, clamp((B._sw - 1) / 2, 0, 1.4)); g.uniform1f(u.uT, t); g.uniform1f(u.uAnti, anti ? 1 : 0); g.uniform1f(u.uView, view); g.uniform1f(u.uPx, Math.max(1.5, 1.75 * sz / (half * 2) * Math.max(1, U))); g.uniform1f(u.uPw, pw * Math.min(1.35, Math.pow(46000 / N, 0.35))); g.uniform1f(u.uFade, fade); g.uniform1f(u.uFlash, B.o.hit > 0 ? 1 : B.inv > 0 ? clamp(B.inv, 0, 1) : 0);
   const b = [], lim = R * 2.5, take = (o, k) => { if (b.length < 224 && Math.abs(o.x) < lim && Math.abs(o.y) < lim) b.push(o.x / R, o.y / R, o.vx / R * k, o.vy / R * k); };
   if (blast == null) { for (const o of bullets) take(o, 0.5); for (const o of missiles) take(o, 0.7); for (const o of rbul) take(o, 0.5); for (let i = ebullets.length - 1; i >= 0; i--) take(ebullets[i], 1); for (const d of drones) if (!d.dead) take(d, 0.8); } // newest shots first
   g.uniform1i(u.uBn, b.length / 4); if (b.length) g.uniform4fv(u.uB, b); const I = (B.imp || []).filter(i => rtime - i.t < 2.6 && rtime >= i.t), iv = [], is = []; for (const i of I) { iv.push(i.x, i.y, i.z, rtime - i.t); is.push(i.pw, i.w); } g.uniform1i(u.uIn, I.length); if (I.length) { g.uniform4fv(u.uI, iv); g.uniform2fv(u.uIs, is); }
@@ -1905,7 +1924,7 @@ function unitTile(r, name, px, ox, oy, ang, t, st, W_, live) {
 function unit3D(c, name, k, ang, t, st, o, W_) {
   const D = UNIT[name]; if (!D || !on3D()) return false; const live = c === ctx, half = D.h * k, h = o && o._u3;
   if (h && h.k === k && (live ? h.f === rtime : (c === emC || c === lxO) && rtime - h.f < 0.12)) { c.drawImage(h.c, h.x, h.y, h.px, h.px, -half, -half, half * 2, half * 2); return true; }
-  const T = c.getTransform(), px = Math.min(1024, Math.max(16, Math.ceil(half * 2 * Math.hypot(T.a, T.b)))), r = get3D(px); if (!r) return false;
+  const T = c.getTransform(), px = Math.min(1024, Math.max(16, Math.ceil(half * 2 * ms3() * Math.hypot(T.a, T.b)))), r = get3D(px); if (!r) return false;
   r.begin(px); unitTile(r, name, px, 0, 0, ang, t, st, W_, live);
   if (live && o) { let q = o._u3; if (!q || q.c === unitAt) q = o._u3 = { c: document.createElement('canvas') }; if (q.c.width < px) q.c.width = q.c.height = Math.min(1024, Math.ceil(px * 1.15)); const x = q.c.getContext('2d'); x.clearRect(0, 0, px + 2, px + 2); x.drawImage(r.cv, 0, r.size - px, px, px, 0, 0, px, px); q.x = q.y = 0; q.px = px; q.f = rtime; q.k = k; c.drawImage(q.c, 0, 0, px, px, -half, -half, half * 2, half * 2); }
   else c.drawImage(r.cv, 0, r.size - px, px, px, -half, -half, half * 2, half * 2);
@@ -1915,7 +1934,7 @@ function unit3D(c, name, k, ang, t, st, o, W_) {
 const unitAt = document.createElement('canvas'), unitAx = unitAt.getContext('2d');
 function units3DPre() {
   if (!on3D() || drones.length < 2) return; const r = get3D(1024, true); if (!r) return; const T = ctx.getTransform(), sc = Math.hypot(T.a, T.b), L = [];
-  for (const d of drones) { if (d.dead || !UNIT[d.kind] || !onScr(d.x, d.y, d.R * 3)) continue; const A = droneArgs(d, true), px = Math.min(256, Math.max(16, Math.ceil(UNIT[d.kind].h * A.k * 2 * sc * (d.mini ? 1.9 : 1)))); L.push([d, A, px]); }
+  for (const d of drones) { if (d.dead || !UNIT[d.kind] || !onScr(d.x, d.y, d.R * 3)) continue; const A = droneArgs(d, true), px = Math.min(256, Math.max(16, Math.ceil(UNIT[d.kind].h * A.k * 2 * sc * ms3() * (d.mini ? 1.9 : 1)))); L.push([d, A, px]); }
   if (!L.length) return; L.sort((a, b) => b[2] - a[2]); const S = r.size, g = r.g; r.begin(S); let x = 0, y = 0, row = 0;
   for (const q of L) { const px = q[2]; if (x + px > S) { x = 0; y += row + 2; row = 0; } if (y + px > S) { q[2] = 0; continue; } row = Math.max(row, px); const A = q[1]; unitTile(r, q[0].kind, px, x, y, A.ang, A.t, A.st, A.w, true); q[3] = x; q[4] = y; x += px + 2; }
   const used = Math.min(S, y + row); if (unitAt.width !== S) unitAt.width = unitAt.height = S; unitAx.clearRect(0, S - used, S, used); unitAx.drawImage(r.cv, 0, S - used, S, used, 0, S - used, S, used);
@@ -1983,14 +2002,14 @@ function finRemnant(B, a) {
   if (a < 1.6) { ctx.save(); softRays(ctx, R * 0.15, R * (5 + a * 5), m ? '255,214,165' : '205,165,255', 0.5 * Math.exp(-a * 2.6), 18, performance.now() / 1000); ctx.restore(); }
 }
 function nova3D(B, L, a, fade) {
-  if (!on3D()) return false; const r = get3D(1024, true), P = r && r.colossus(); if (!P) return false; const g = r.g, u = P.u, px = gfxTier() ? 400 : 640; r.begin(px); g.useProgram(P.p); g.bindVertexArray(r.qv); g.disable(g.DEPTH_TEST); g.disable(g.BLEND); g.uniformMatrix3fv(u.uR, false, m3(rX(0.6), rY(a * 0.05 + 1))); g.uniform1f(u.uT, a); g.uniform1f(u.uAnti, B.k === 'a' ? 1 : 0); g.uniform1f(u.uPow, fade); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+  if (!on3D()) return false; const r = get3D(1024, true), P = r && r.colossus(); if (!P) return false; const g = r.g, u = P.u, px = [400, 400, 400, 640, 900][lvl('m3d')]; r.begin(px); g.useProgram(P.p); g.bindVertexArray(r.qv); g.disable(g.DEPTH_TEST); g.disable(g.BLEND); g.uniformMatrix3fv(u.uR, false, m3(rX(0.6), rY(a * 0.05 + 1))); g.uniform1f(u.uT, a); g.uniform1f(u.uAnti, B.k === 'a' ? 1 : 0); g.uniform1f(u.uPow, fade); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
   const h = L / 0.78, G = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(r.cv, 0, r.size - px, px, px, -h, -h, h * 2, h * 2); ctx.globalCompositeOperation = G; const q = wbGl.c; if (q.width !== 200) q.width = q.height = 200; const x = q.getContext('2d'); x.globalCompositeOperation = 'copy'; x.drawImage(r.cv, 0, r.size - px, px, px, 0, 0, 200, 200); wbGl.f = rtime; wbGl.h = h; return true;
 }
 // camera moves and exposure: works on the finished picture, just before the colour grade
 function finPost() {
   const e = finCine(); if (e < 0) return; const B = ow.wb, m = B.k === 'm', x = W / 2 - camX, y = H / 2 - camY, z = finZoom(e), a = e - WB_DIE, fl = O('fls') / 100, own = (s, al) => { ctx.globalAlpha = al; ctx.drawImage(cv, x - x * s, y - y * s, W * s, H * s); ctx.globalAlpha = 1; };
   ctx.save(); if (z > 1.002) own(z, 1);
-  if (a > 0 && a < 0.7 && gfxTier() < 2) for (let i = 1; i < 5; i++) own(1 + i * 0.035 * (1 - a / 0.7), 0.3); // the picture itself smears outward with the blast
+  if (a > 0 && a < 0.7 && lvl('blm') > 1) for (let i = 1; i < 5; i++) own(1 + i * 0.035 * (1 - a / 0.7), 0.3); // the picture itself smears outward with the blast
   const dark = e < FIN.load ? 0.12 * fEase(e / FIN.load) : e < FIN.coll ? 0.12 + 0.76 * fEase((e - FIN.load) / (FIN.coll - FIN.load)) : e < WB_DIE ? 0.88 + 0.1 * clamp((e - FIN.coll) * 8, 0, 1) : 0;
   if (dark > 0) { ctx.fillStyle = `rgba(${m ? '4,2,1' : '2,0,6'},${dark})`; ctx.fillRect(0, 0, W, H); }
   if (e > FIN.load + 0.45 && e < WB_DIE) { // all that is left: one point of light
@@ -2361,9 +2380,11 @@ function freshPw() { return { multi: 0, rapid: 0, shield: 0, sats: 0, beam: 0, s
 
 // ================= SETUP =================
 function resize() {
-  const QT = gfxTier();
-  DPR = Math.max(1, Math.min(window.devicePixelRatio || 1, [LOW ? 1.75 : 2, 1.5, 1.15, 1][QT]));
+  const pg = postOn(), n_ = window.devicePixelRatio || 1, RL = lvl('res'), BL = lvl('blm');
   W = innerWidth; H = innerHeight;
+  DPR = [0.58 * Math.min(n_, 1.25), 0.7 * Math.min(n_, 1.3), 0.85 * Math.min(n_, 1.5), Math.min(n_, LOW ? 1.75 : 2), Math.max(Math.min(n_, LOW ? 2 : 2.5), LOW ? 1 : 1.35)][RL];
+  if (!pg) DPR = Math.max(Math.min(1, n_), DPR); DPR = Math.min(DPR, Math.max(1, Math.sqrt(12e6 / (W * H))));
+  postSize();
   cv.width = W * DPR | 0; cv.height = H * DPR | 0;
   cv.style.width = W + 'px'; cv.style.height = H + 'px';
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -2375,7 +2396,7 @@ function resize() {
   readSafe();
   GMv = 4.3e6 * U * U * U * bhMass;
   rh = 26 * U * Math.pow(bhMass, 0.7);
-  const f = Math.max(LOW ? 6 : 4, [4, 5, 6, 7][QT]);
+  const f = Math.max(LOW ? 6 : 3, [7, 6, 5, 4, 3][BL]);
   bA.width = bB.width = Math.max(2, W / f | 0); bA.height = bB.height = Math.max(2, H / f | 0);
   bC.width = bA.width; bC.height = bA.height;
   bMip.forEach((c, i) => { c.width = Math.max(2, bA.width >> (i + 1)); c.height = Math.max(2, bA.height >> (i + 1)); });
@@ -2404,13 +2425,13 @@ function buildNebula(T = TH) {
 }
 function buildStars() {
   stars = [];
-  const n = Math.min(LOW ? 800 : 1500, Math.floor(W * H / 1500));
+  const pl = lvl('prt'), n = Math.min(LOW ? 800 : 9999, [0, 450, 850, 1500, 2300][pl], Math.floor(W * H / [1, 3600, 2200, 1500, 1000][pl]));
   const tints = ['rgb(255,255,255)', 'rgb(190,210,255)', 'rgb(255,230,200)', `rgb(${TH.ring})`];
   for (let i = 0; i < n; i++) stars.push({ x: rand(-0.65, 0.65) * W, y: rand(-0.65, 0.65) * H, z: rand(0.15, 1), b: rand(0.3, 1), s: rand(0.6, 1.7), c: tints[i % 4] });
 }
 function buildDisk() {
   disk = [];
-  for (let i = 0; i < (LOW ? 900 : 1500); i++) {
+  for (let i = 0; i < Math.min(LOW ? 900 : 9999, [0, 600, 1000, 1500, 2400][lvl('prt')]); i++) {
     const f = Math.pow(Math.random(), 1.5);
     disk.push({ a: rand(0, TAU), f, s: rand(0.6, 1.9), h: rand(-1, 1), c: `rgb(${TH.disk[f < 0.2 ? 0 : f < 0.45 ? 1 : f < 0.75 ? 2 : 3]})` });
   }
@@ -2519,7 +2540,7 @@ function music() {
 
 // ================= FX HELPERS =================
 function part(x, y, vx, vy, life, col, size, g = 0.3, drag = 0.985) {
-  if (parts.length > (LOW ? 1500 : 2800)) return;
+  if (parts.length > Math.min(LOW ? 1500 : 9999, [0, 900, 1600, 2800, 4200][lvl('prt')])) return;
   parts.push({ x, y, vx, vy, life, max: life, fs: 'rgb(' + col + ')', size, g, drag });
 }
 function burst(x, y, n, col, spd, life, size, g = 0.3) {
@@ -2670,7 +2691,7 @@ function boxBlur(A, B, S, r) {
 }
 function pbrMaps(q) {
   if (!ntF) pbrNoise();
-  const v = q.v, m = amat(q), T = q.tx, R = T.R, half = q.spr.half, ts = Math.min(DPR, 1.5), S = Math.max(8, Math.ceil(half * 2 * ts)), N = S * S;
+  const v = q.v, m = amat(q), T = q.tx, R = T.R, half = q.spr.half, ts = pbrTs(), S = Math.max(8, Math.ceil(half * 2 * ts)), N = S * S;
   let P = PMAT[v];
   if (!P) { const c = hexRgb(q.tc || '#8a7a70').split(',').map(Number), g = (c[0] + c[1] + c[2]) / 3; P = { lo: c.map(x => (x * 0.4 + g * 0.6) * 0.42), hi: c.map(x => Math.min(200, (x * 0.42 + g * 0.58) * 1.18 + 14)), ro: 0.88, me: 0, bp: 1.1, tr: 0, en: 0.12 }; }
   if (pbrCv.width < S || pbrCv.height < S) pbrCv.width = pbrCv.height = Math.max(S, 160);
@@ -2768,10 +2789,10 @@ function pbrShade(M, k, lc, out) {
     d[j] = TONE[Math.min(4095, R * 1024 | 0)]; d[j + 1] = TONE[Math.min(4095, Gg * 1024 | 0)]; d[j + 2] = TONE[Math.min(4095, Bb * 1024 | 0)]; d[j + 3] = A[i];
   }
 }
-const pbrOn = () => O('pbr') && gfxTier() < 2;
+const pbrOn = () => lvl('pbr') > 0, pbrTs = () => Math.min(DPR, [1, 0.85, 1.1, 1.5, 2][lvl('pbr')]);
 function pbrGet(q) {
   const lc = pbrCol(); let p = q.pb;
-  if (!p || p.d !== DPR) p = q.pb = { d: DPR, lc, use: rtime, M: null, cv: null, have: new Array(PBR_A).fill(null), n: 0 };
+  if (!p || p.d !== pbrTs()) p = q.pb = { d: pbrTs(), lc, use: rtime, M: null, cv: null, have: new Array(PBR_A).fill(null), n: 0 };
   if (p.lc !== lc) { p.lc = lc; p.n = 0; } // new sector light: old frames stay on screen until each is relit
   return p;
 }
@@ -2808,7 +2829,7 @@ let dynL = [], dynX = []; const dyC = document.createElement('canvas'), dyX = dy
 function dynFlash(x, y, r, col, life) { if (O('dyn') > 0 && dynX.length < 40) dynX.push({ x, y, col, r: r * 3 * U + 130 * U, t0: rtime, life: Math.max(0.25, life * 1.3), i: Math.min(3.4, 1.5 + r / 60) }); }
 const q16 = c => c.split(',').map(v => Math.min(255, Math.round(v / 12) * 12)).join(',');
 function dynCollect() {
-  dynL.length = 0; const amt = O('dyn') / 100; if (amt <= 0 || gfxTier() > 1 || (mode !== 'play' && mode !== 'clear')) { dynX.length = 0; return; }
+  dynL.length = 0; const amt = O('dyn') / 100; if (amt <= 0 || (mode !== 'play' && mode !== 'clear')) { dynX.length = 0; return; }
   const add = (x, y, r, col, i, bg, src) => { if (onScr(x, y, r) && dynL.length < 140) dynL.push({ x, y, r, col, i: i * amt, bg: (bg || 0) * amt, src }); };
   for (let k = dynX.length - 1; k >= 0; k--) { const e = dynX[k], f = 1 - (rtime - e.t0) / e.life; if (f <= 0 || f > 1.01) { dynX.splice(k, 1); continue; } add(e.x, e.y, e.r * (0.8 + 0.2 * f), e.col, e.i * f, 0.3 * f * f); }
   if (bw) { const f = Math.max(0, 1 - bw.r / bw.max); add(bw.x, bw.y, 720 * U, '180,110,255', 3 * f, 0.3 * f); }
@@ -2838,7 +2859,7 @@ function dynNear(x, y, R, max, skip) {
 }
 function dynRock(a) {
   if (!dynL.length || !onScr(a.x, a.y, a.R)) return;
-  const N = dynNear(a.x, a.y, a.R, gfxTier() ? 1 : 3, a); if (!N.length) return;
+  const N = dynNear(a.x, a.y, a.R, [0, 1, 1, 3, 4][lvl('dyn')], a); if (!N.length) return;
   const Q = a.mesh || a, S = Q.spr, p = pbrOn() && Q.pb && Q.pb.cv ? Q.pb : null; if (!S) return;
   const half = p ? p.half : S.half, n = p ? p.S : S.c.width, ts = n / (half * 2), kx = a.mesh ? a.kx : 1, ky = a.mesh ? a.ky : 1, c = Math.cos(a.rot), s = Math.sin(a.rot), X = dyX;
   if (dyC.width < n || dyC.height < n) dyC.width = dyC.height = n;
@@ -2860,7 +2881,7 @@ function dynShip(o) { const N = dynNear(o.x, o.y, 14 * U, 3, o), d = [], c = [];
 // puts a soft dark halo behind everything, aoNear() darkens the side of a rock that faces a neighbour.
 let aoList = [];
 function aoGround() {
-  aoList.length = 0; const amt = O('ao') / 100, T = gfxTier(); if (amt <= 0 || T > 2 || (mode !== 'play' && mode !== 'clear')) return;
+  aoList.length = 0; const amt = O('ao') / 100; if (amt <= 0 || (mode !== 'play' && mode !== 'clear')) return;
   const add = (o, r, t) => { if (onScr(o.x, o.y, r * 2.4 + 30 * U)) aoList.push({ o, x: o.x, y: o.y, r, t }); };
   for (const a of asts) add(a, a.R * 0.92, 1);
   for (const d of drones) if (!d.dead) add(d, d.R * 0.9, 0.8);
@@ -2874,7 +2895,7 @@ function aoGround() {
   ctx.restore();
 }
 function aoNear(a) {
-  const amt = O('ao') / 100; if (!aoList.length || amt <= 0 || gfxTier() > 1 || (gmode === 'world' && ow && ow.wb) || !onScr(a.x, a.y, a.R)) return;
+  const amt = O('ao') / 100; if (!aoList.length || lvl('ao') < 2 || (gmode === 'world' && ow && ow.wb) || !onScr(a.x, a.y, a.R)) return;
   let open = false, n = 0;
   for (const q of aoList) {
     if (q.o === a) continue; const reach = Math.min(q.r, a.R) * 0.85 + 12 * U, dx = q.x - a.x, dy = q.y - a.y, lim = a.R + q.r + reach;
@@ -2882,7 +2903,7 @@ function aoNear(a) {
     if (!open) { open = true; const Q = a.mesh || a; ctx.save(); ctx.translate(a.x, a.y); ctx.rotate(a.rot); if (a.mesh) ctx.scale(a.kx, a.ky); ctx.beginPath(); Q.pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.setTransform(worldM); ctx.clip(); }
     const g = ctx.createRadialGradient(q.x, q.y, q.r * 0.75, q.x, q.y, q.r + reach), k = Math.min(1, 0.8 * amt) * q.t;
     g.addColorStop(0, `rgba(0,0,4,${k})`); g.addColorStop(0.4, `rgba(0,0,4,${k * 0.55})`); g.addColorStop(0.75, `rgba(0,0,4,${k * 0.14})`); g.addColorStop(1, 'rgba(0,0,4,0)');
-    ctx.fillStyle = g; ctx.fillRect(a.x - a.R * 1.5, a.y - a.R * 1.5, a.R * 3, a.R * 3); if (++n > 5) break;
+    ctx.fillStyle = g; ctx.fillRect(a.x - a.R * 1.5, a.y - a.R * 1.5, a.R * 3, a.R * 3); if (++n > [0, 0, 1, 5, 9][lvl('ao')]) break;
   }
   if (open) ctx.restore();
 }
@@ -2908,7 +2929,7 @@ function fldNoise(x, y, s) {
 }
 function fldBuild() {
   const world = gmode === 'world' && ow, bio = world && BIOMES[ow.biome], v = world ? (ow.wb || !bio ? '' : bio.v || '') : AVAR[Math.min(sector, NS) - 1] || '';
-  const ZT = world ? zoneTheme() : TH, tc = ZT.rock || '#6a6078', key = [v, tc, ZT.base, U.toFixed(3), DPR, pbrOn()].join('|');
+  const ZT = world ? zoneTheme() : TH, tc = ZT.rock || '#6a6078', key = [v, tc, ZT.base, U.toFixed(3), DPR, pbrOn() && pbrTs()].join('|');
   if (key === fldKey) return;
   // light the needed meshes a little per frame and keep showing the old field until they are all ready
   if (pbrOn()) for (let i = 0; i < MESH_N; i++) { const m = getMesh(i < 5 ? '' : v, 2, i, tc); if (!m.spr || m.spr.d !== DPR) astSprite(m); if (!pbrBake(m, 2)) return; }
@@ -2928,7 +2949,7 @@ function fldBuild() {
 }
 function drawField() {
   fldN = 0;
-  const amt = O('bgd') / 100 * [1, 0.8, 0.55, 0.3][gfxTier()]; if (amt <= 0 || mode === 'warp') return;
+  const amt = [0, 0.3, 0.6, 1, 1.4][lvl('bgd')]; if (amt <= 0 || mode === 'warp') return;
   { const w = gmode === 'world' && ow, dt = clamp(rtime - fldVT, 0, 0.1); fldVT = rtime; fldVis = w ? clamp(fldVis + (ow.wb ? -dt : dt) * 0.6, 0, 1) : 1; if (fldVis <= 0) return; }
   if (!(gmode === 'world' && ow && ow.wb)) fldBuild(); if (!fldAtlas) return;
   const mx = fldOld ? clamp((rtime - fldT0) / 2.5, 0, 1) : 1; if (mx >= 1) fldOld = null;
@@ -3294,6 +3315,10 @@ function warpTo(n) {
   mode = 'warp'; warpT = 0; warpSwapped = false; nextSec = n; ship = null; paused = false; ann = null; annQ = []; tip = null;
   asts.forEach(a => burst(a.x, a.y, 6, '210,180,255', 80, 0.6, 2));
   sfx.warp(); buzz(40);
+}
+function camApply() { // changing the view works in the middle of a run too
+  const f = save.cam !== 'fixed'; if (gmode === 'world' || mode !== 'play' || f === follow) return; follow = f; if (f) return;
+  const kx = W * 0.46 / WR, ky = H * 0.46 / WR; for (const L of [asts, drones, pickups, bullets, ebullets, missiles, dust, boss ? [boss] : [], ship ? [ship] : []]) for (const o of L) { let x = (o.x - CX) * kx, y = (o.y - CY) * ky; const r = Math.hypot(x, y) || 1, lo = o === ship ? dangerR() * 1.25 : rh * 4; if (r < lo) { x *= lo / r; y *= lo / r; } o.x = CX + x; o.y = CY + y; } if (ship) ship.trail.length = 0; // the round arena folds into one screen
 }
 function startSector() {
   bhMass = TH.mods.mass || 1; GMv = 4.3e6 * U * U * U * bhMass; rh = 26 * U * Math.pow(bhMass, 0.7);
@@ -4755,17 +4780,16 @@ function openProfile() {
 function profSum() { $('pSum').innerHTML = `◆ ${fmt(save.dust)} <small>${Math.min(NS, save.unlocked - 1)}/${NS} SECTORS</small>`; }
 $('pilotBtn').onclick = () => { audio(); sfx.ui(); openProfile(); };
 function renderSettings() {
-  const cur = { look: save.look ? 'on' : 'off', cam: save.cam === 'fixed' ? 'fixed' : 'follow', snd: muted ? 'off' : 'on', gfx: save.gfx || 'auto', fps: O('fps') ? 'on' : 'off', pbr: O('pbr') ? 'on' : 'off', clook: O('look'), m3d: O('m3d') ? 'on' : 'off', bars: O('bars') ? 'on' : 'off', vib: O('vib') ? 'on' : 'off' };
-  document.querySelectorAll('#settings .opts').forEach(g => g.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === cur[g.dataset.set])));
-  document.querySelectorAll('#settings .sl').forEach(l => slSync(l, O(l.dataset.sl)));
+  const gm = gfxMode(), nm = ['the lightest mix', 'Fast', 'Medium', 'High', 'Ultra'];
+  $('gfxNow').textContent = gm === 'auto' ? 'Auto is using ' + nm[3 - gfxAuto] + ' right now. It steps down by itself if the game starts to stutter.' : gm === 'custom' ? 'Custom: your own mix from the list below. Pick a preset to set everything at once.' : 'Everything below is set to ' + nm[QPRE[gm]] + '. Change any of them to make your own mix.';
+  const cur = { look: save.look ? 'on' : 'off', cam: save.cam === 'fixed' ? 'fixed' : 'follow', snd: muted ? 'off' : 'on', gfx: gm, fps: O('fps') ? 'on' : 'off', clook: O('look'), bars: O('bars') ? 'on' : 'off', vib: O('vib') ? 'on' : 'off' };
+  document.querySelectorAll('#settings .opts').forEach(g => {
+    const k = g.dataset.set, bs = [...g.querySelectorAll('button')]; let v = cur[k]; if (k.startsWith('q:')) v = '' + lvl(k.slice(2)); if (k.startsWith('n:')) { const x = +O(k.slice(2)); v = bs.reduce((a, b) => Math.abs(b.dataset.v - x) < Math.abs(a.dataset.v - x) ? b : a).dataset.v; }
+    if (k === 'q:res' && v === '0') v = '1'; for (const b of bs) b.classList.toggle('on', b.dataset.v === v);
+  });
   const tab = O('tab');
   document.querySelectorAll('#sTabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   document.querySelectorAll('#settings .spane').forEach(p => p.classList.toggle('on', p.dataset.pane === tab));
-}
-function slSync(l, v) {
-  const i = l.querySelector('input'); i.value = v;
-  i.style.setProperty('--p', ((v - i.min) / (i.max - i.min) * 100) + '%');
-  l.querySelector('output').textContent = +v === 0 ? 'Off' : v + l.dataset.u; l.classList.toggle('zero', +v === 0);
 }
 let slPrevT = 0;
 function slPreview(k, v) {
@@ -4778,33 +4802,26 @@ $('setBtn').onclick = () => { audio(); sfx.ui(); setFrom = 'menu'; hideAll(); sh
 let setFrom = 'menu';
 $('sBack').onclick = () => { if (setFrom === 'pause' && mode === 'play') { setFrom = 'menu'; hideAll(); show('pause'); setPause(true); } else { setFrom = 'menu'; goMenu(); } };
 $('pSet').onclick = () => { sfx.ui(); setFrom = 'pause'; hideAll(); show('settings'); renderSettings(); $('sTutRow').classList.add('hidden'); };
-$('settings').addEventListener('input', e => {
-  const l = e.target.closest('.sl'); if (!l) return;
-  const k = l.dataset.sl, v = +e.target.value; save.opt = save.opt || {}; save.opt[k] = v; slSync(l, v);
-  if (k === 'vm' || k === 'vmu' || k === 'vfx') { audio(); applyVol(); }
-  slPreview(k, v);
-});
-$('settings').addEventListener('change', e => { if (e.target.closest('.sl')) persist(); });
 $('sTabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; save.opt = save.opt || {}; save.opt.tab = b.dataset.tab; sfx.ui(); renderSettings(); persist(); };
 let resetArmed = 0;
 $('sReset').onclick = () => {
   if (performance.now() - resetArmed > 3000) { resetArmed = performance.now(); $('sReset').textContent = 'Sure?'; sfx.ui(); setTimeout(() => { $('sReset').textContent = 'Reset'; }, 3000); return; }
   resetArmed = 0; $('sReset').textContent = 'Done';
-  save.opt = { tab: 'ui' }; save.gfx = 'auto'; save.look = false; save.cam = 'follow'; save.muted = false; setMute(false); applyVol(); gfxNoUp = false; resize();
+  save.opt = { tab: 'ui', qv: 1 }; gfxAuto = 0; save.gfx = 'auto'; save.look = false; save.cam = 'follow'; save.muted = false; setMute(false); applyVol(); gfxNoUp = false; resize();
   persist(); sfx.buy(); renderSettings(); setTimeout(() => { $('sReset').textContent = 'Reset'; }, 1500);
 };
 $('settings').addEventListener('click', e => {
   const b = e.target.closest('.opts button'); if (!b) return;
   const k = b.parentElement.dataset.set, v = b.dataset.v; save.opt = save.opt || {};
-  if (k === 'cam') save.cam = v;
+  if (k === 'cam') { save.cam = v; camApply(); }
   if (k === 'look') save.look = v === 'on';
   if (k === 'fps') save.opt.fps = v === 'on';
-  if (k === 'pbr') save.opt.pbr = v === 'on';
   if (k === 'clook') save.opt.look = v;
-  if (k === 'm3d') save.opt.m3d = v === 'on';
+  if (k.startsWith('n:')) { const n = k.slice(2); save.opt[n] = +v; if (n === 'vm' || n === 'vmu' || n === 'vfx') { audio(); applyVol(); } slPreview(n, +v); }
+  if (k.startsWith('q:')) { const n = k.slice(2), Q = {}; for (const x of QKEYS) Q[x] = lvl(x); Q[n] = +v; save.gfx = 'custom'; save.opt.q = Q; save.opt.qv = 1; if (n === 'res' || n === 'blm' || n === 'prt') resize(); if (n === 'prt') buildDisk(); }
   if (k === 'bars') save.opt.bars = v === 'on';
   if (k === 'vib') { save.opt.vib = v === 'on'; if (v === 'on') buzz(40); }
-  if (k === 'gfx') { save.gfx = v; gfxNoUp = false; resize(); }
+  if (k === 'gfx') { save.gfx = v; gfxNoUp = false; gfxAuto = 0; resize(); buildDisk(); }
   if (k === 'snd') { save.muted = v === 'off'; setMute(save.muted); }
   persist(); sfx.ui(); renderSettings();
 });
@@ -6411,7 +6428,7 @@ function drawMapAt(ox, oy, Sz, alpha, big, W, H) {
   if (ow.wb) { const p = 0.5 + 0.5 * Math.sin(rtime * 4), c_ = ow.wb.col; ctx.fillStyle = ow.wb.k === 'm' ? `rgb(${c_})` : '#000'; ctx.strokeStyle = `rgba(${c_},${0.6 + 0.4 * p})`; ctx.lineWidth = 1.5 * Math.min(2, ds); ctx.beginPath(); ctx.arc(ox, oy, (4 + p * 2) * ds, 0, TAU); ctx.fill(); ctx.stroke(); }
   if (ow.mt) { const p = 0.5 + 0.5 * Math.sin(rtime * 5); ctx.fillStyle = `rgba(255,150,80,${0.2 + 0.15 * p})`; ctx.strokeStyle = 'rgba(255,150,80,0.9)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(X(ow.mt.x), Y(ow.mt.y), Math.max(3 * ds, ow.mt.r * k), 0, TAU); ctx.fill(); ctx.stroke(); }
   for (const o of ow.sk) if (!ow.taken[o.ck]) { const p = 0.5 + 0.5 * Math.sin(rtime * 5 + o.ph), c_ = o.k === 'holy' ? hsl2rgb((rtime * 0.2) % 1, 1, 0.7) : ORBS[o.k].col; ctx.fillStyle = `rgb(${c_})`; ctx.beginPath(); ctx.arc(X(o.x), Y(o.y), (2.2 + p) * ds, 0, TAU); ctx.fill(); ctx.strokeStyle = `rgba(${c_},${1 - p})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(X(o.x), Y(o.y), (4 + p * 5) * ds, 0, TAU); ctx.stroke(); }
-  const vw = cv.width / (DPR || 1), vh = cv.height / (DPR || 1);
+  const vw = innerWidth, vh = innerHeight;
   ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 1; ctx.strokeRect(X(camX - vw / 2), Y(camY - vh / 2), vw * k, vh * k);
   if (mp) for (const id in mp.peers) {
     const P = mp.peers[id]; if (!P.alive) continue; ctx.fillStyle = `rgb(${P.col})`; ctx.beginPath(); ctx.arc(X(P.x), Y(P.y), 2.4 * ds, 0, TAU); ctx.fill();
@@ -8453,12 +8470,10 @@ function drawAnn() {
 }
 // V4.52 performance: graphics tiers (0 high .. 3 low). 'auto' starts high and steps down when frames run slow.
 let gfxAuto = 0, gfxSlowT = 0, gfxFastT = 0, gfxEma = 16.7, gfxLastDrop = -1e9, gfxNoUp = false, bloomN = 0;
-const GFX_T = { high: 0, bal: 1, perf: 2 };
-function gfxTier() { const m = (typeof save !== 'undefined' && save && save.gfx) || 'auto'; return m === 'auto' ? gfxAuto : GFX_T[m] ?? 0; }
 function gfxWatch(ms) {
   if (!(ms > 0) || ms > 120 || document.hidden) return;
   gfxEma += (ms - gfxEma) * 0.05;
-  if (((typeof save !== 'undefined' && save && save.gfx) || 'auto') !== 'auto' || mode !== 'play') { gfxSlowT = gfxFastT = 0; return; }
+  if (gfxMode() !== 'auto' || mode !== 'play') { gfxSlowT = gfxFastT = 0; return; }
   const t = ms / 1000;
   if (gfxEma > 21) { gfxSlowT += t; gfxFastT = 0; } else if (gfxEma < 17.6) { gfxFastT += t; gfxSlowT = 0; } else { gfxSlowT = Math.max(0, gfxSlowT - t); gfxFastT = 0; }
   if (gfxSlowT > 2 && gfxAuto < 3) {
@@ -8479,7 +8494,7 @@ function volFogTex() {
   x.putImageData(im, 0, 0); return volFog = c;
 }
 function volLights() {
-  const L = [], world = gmode === 'world' && ow, wb = world && ow.wb, mx = gfxTier() ? 1 : 2;
+  const L = [], world = gmode === 'world' && ow, wb = world && ow.wb, mx = [0, 1, 1, 2, 3][lvl('vol')];
   if (wb && !wb.out) L.push(wb.k === 'm' ? { x: 0, y: 0, r: wb.o.R * (1 - 0.94 * (wb._cv || 0)), R: wb.o.R * 6, c: '255,130,52', a: 0.42, disc: 1 } : { x: 0, y: 0, r: wb.o.R * (1 - 0.94 * (wb._cv || 0)), R: wb.o.R * 5, c: '130,60,240', a: 0.3, disc: 1 });
   if (world) { for (const h of owHoles) { if (h.big && wb) continue; const R = 260 * U + h.rh * 6.5; if (Math.abs(h.x - camX) < W / 2 + R * 0.8 && Math.abs(h.y - camY) < H / 2 + R * 0.8) L.push({ x: h.x, y: h.y, r: h.rh, R, c: h.white ? '190,220,255' : holeTheme(h).glow[0], a: h.white ? 1 : 0.8, disc: !h.white, d: Math.hypot(h.x - camX, h.y - camY) }); } }
   else L.push({ x: CX, y: CY, r: rh, R: 330 * U + rh * 7, c: TH.glow[0], a: 0.85 + bhPulse * 0.5, disc: 1, d: 0 });
@@ -8488,9 +8503,9 @@ function volLights() {
   return L.slice(0, mx);
 }
 function volumetric() {
-  const amt = O('vol') / 100; if (amt <= 0 || !worldM || gfxTier() > 1 || (mode !== 'play' && mode !== 'clear')) return 0;
+  const amt = O('vol') / 100; if (amt <= 0 || !worldM || (mode !== 'play' && mode !== 'clear')) return 0;
   const lights = volLights().filter(l => l.a > 0.02); if (!lights.length) return 0;
-  const w = Math.max(2, Math.round(W / (LOW ? 6 : 5))), h = Math.max(2, Math.round(H * w / W)), q = w / W, k = q / DPR, ex = worldM.e * k, ey = worldM.f * k;
+  const w = Math.max(2, Math.round(W / Math.max(LOW ? 6 : 0, [5, 9, 7, 5, 4][lvl('vol')]))), h = Math.max(2, Math.round(H * w / W)), q = w / W, k = q / DPR, ex = worldM.e * k, ey = worldM.f * k;
   if (vA.width !== w || vA.height !== h) for (const c of [vA, vB, vO]) { c.width = w; c.height = h; }
   xvO.globalCompositeOperation = 'copy'; xvO.globalAlpha = 1; xvO.fillStyle = '#000'; xvO.fillRect(0, 0, w, h);
   for (const l of lights) {
@@ -8549,7 +8564,7 @@ function grainBuild() {
 let gradeIn = false;
 function liftCol(K) { const sc = (TH.neb && TH.neb[0] || '40,60,90').split(',').map(Number), m = Math.max(1, ...sc); return K.lo.map((c, i) => c * (1 - K.mix) + sc[i] / m * 20 * K.mix); }
 function grade() {
-  const K = lookOf(), T = gfxTier();
+  const K = lookOf(), T = 4 - lvl('blm');
   if (!K) { ctx.fillStyle = vigGrad; ctx.fillRect(0, 0, W, H); }
   else {
     ctx.save();
@@ -8594,7 +8609,7 @@ function drawEmissive(g, q) {
   else hole(CX, CY, rh, TH.glow[0], Math.min(1, 0.5 + bhPulse * 0.5));
   // anamorphic streaks: strong lights smear sideways the way they do through a cinema lens
   const LK = lookOf();
-  if (LK && !gfxTier()) {
+  if (LK && lvl('blm') > 2) {
     const c = stamp('streak', 32, X => { const G = X.createLinearGradient(-32, 0, 32, 0); G.addColorStop(0, 'rgba(120,190,255,0)'); G.addColorStop(0.36, 'rgba(120,190,255,.25)'); G.addColorStop(0.5, 'rgba(225,240,255,1)'); G.addColorStop(0.64, 'rgba(120,190,255,.25)'); G.addColorStop(1, 'rgba(120,190,255,0)'); X.fillStyle = G; X.fillRect(-32, -32, 64, 64); });
     const streak = (x, y, L, a, t = 3) => { if (a <= 0.02 || !onScr(x, y, L)) return; g.globalAlpha = Math.min(1, a * LK.st); g.drawImage(c, x - L, y - t, L * 2, t * 2); };
     const shade = (x, y, r) => { g.globalCompositeOperation = 'destination-out'; g.globalAlpha = 1; g.beginPath(); g.arc(x, y, r * 0.97, 0, TAU); g.fill(); g.globalCompositeOperation = 'lighter'; }; // the shadow stays black
@@ -8638,7 +8653,7 @@ function bloom() {
   const amt = O('blm') / 100;
   if (amt < 0.4) { const v = volumetric(); if (v) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.imageSmoothingQuality = 'low'; ctx.globalAlpha = Math.min(1, v); ctx.drawImage(vO, 0, 0, W, H); ctx.restore(); } }
   if (amt <= 0) return;
-  const QT = gfxTier(), every = [1, 2, 2, 3][QT], w = bA.width, h = bA.height, q = w / W;
+  const QT = clamp(3 - lvl('blm'), 0, 3), every = [1, 2, 2, 3][QT], w = bA.width, h = bA.height, q = w / W;
   if (bloomN++ % every === 0) {
     bxA.setTransform(1, 0, 0, 1, 0, 0); bxA.globalAlpha = 1;
     bxA.globalCompositeOperation = 'copy'; bxA.drawImage(cv, 0, 0, w, h);
@@ -8677,6 +8692,88 @@ function bloom() {
   ctx.restore();
 }
 
+// ================= FINAL PICTURE ON THE GRAPHICS CARD (V4.79) =================
+// glow, light rays, colour grade, vignette, grain and sharpening used to be some twenty full-screen passes on the 2D
+// canvas. Now the finished scene goes to the graphics card once and one shader does the lot. The HUD has a layer of its
+// own at full resolution, so the scene underneath can be rendered smaller without the text going soft.
+const cv2 = ctx, hudC = document.createElement('canvas'), hudX = hudC.getContext('2d'), postC = document.createElement('canvas');
+for (const c of [postC, hudC]) { c.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;display:none'; } cv.after(postC, hudC);
+const FPP = `#version 300 es
+precision highp float; in vec2 p; out vec4 o; uniform int uM; uniform sampler2D uS,uB,uV,uE,uK; uniform vec2 uTx,uOf,uVo,uWH,uGp; uniform vec4 uX; uniform vec3 uHi,uLo; uniform vec4 uG,uF; uniform vec3 uHo[6]; uniform float uBa;
+float h(vec2 q){ vec3 a=fract(q.xyx*.1031); a+=dot(a,a.yzx+33.33); return fract((a.x+a.y)*a.z); }
+void main(){
+  if(uM==0){ vec3 c=vec3(0); if(uX.x>.5){ for(int i=0;i<4;i++) c+=texture(uS,p+uTx*(vec2(i&1,i>>1)*2.-1.)).rgb; c*=.25; c*=1.-.88*texture(uK,p-uOf).r*uX.y; c*=c; c*=c; c+=texture(uE,p-uOf).rgb; } o=vec4(c,1); } // what is bright, plus everything that gives off light
+  else if(uM==1) o=vec4(texture(uS,p).rgb,1);
+  else if(uM==2){ vec3 c=texture(uS,p).rgb*.4+texture(uB,p).rgb*uX.x; c+=texture(uV,p-uVo).rgb*uX.z; vec2 q=p*uWH; for(int i=0;i<6;i++){ if(uHo[i].z<=0.) continue; float r=length(q-uHo[i].xy)/uHo[i].z; c*=1.-.94*(1.-smoothstep(.72,1.02,r)); } o=vec4(c,1); }
+  else { vec2 u=vec2(p.x,1.-p.y); vec3 c;
+    if(uX.x>0.){ c=texture(uS,u).rgb; vec3 a=texture(uS,u+vec2(uTx.x,0)).rgb,b=texture(uS,u-vec2(uTx.x,0)).rgb,d=texture(uS,u+vec2(0,uTx.y)).rgb,e=texture(uS,u-vec2(0,uTx.y)).rgb; vec3 mn=min(c,min(min(a,b),min(d,e))),mx=max(c,max(max(a,b),max(d,e))); c=clamp(c+(c*4.-a-b-d-e)*.25*uX.x,mn,mx); } // brings back the edges after enlarging
+    else if(uX.x<0.){ c=vec3(0); for(int i=0;i<4;i++) c+=texture(uS,u+uGp*(vec2(i&1,i>>1)-.5)*.5).rgb; c*=.25; }
+    else c=texture(uS,u).rgb;
+    if(uG.x>0.) c=1.-min(vec3(1),(1.-c)/uG.x);
+    c+=texture(uB,u).rgb*uBa+uLo;
+    float r=length(u*uWH-uWH*.5); if(uG.x>0.){ c=mix(c,vec3(dot(c,vec3(.3,.59,.11))),uG.y); float t=clamp((r-uF.x)/(uF.y-uF.x),0.,1.),f=t<.35?mix(1.,.93,t/.35):t<.7?mix(.93,.7,(t-.35)/.35):mix(.7,.38,(t-.7)/.3); c*=uHi*max(0.,1.-(1.-f)*uG.z); } else c*=1.-.6*clamp((r-uF.z)/(uF.w-uF.z),0.,1.);
+    if(uG.w>0.){ vec2 g=floor(gl_FragCoord.xy/uX.w)+uX.z; float n=(h(g)+h(g+71.7)+h(g+153.1))/3.,d=(n-.5)*1.75; c=mix(c,vec3(step(0.,d)),min(1.,abs(d))*uG.w); }
+    o=vec4(c,1); } }`;
+let PP = null, ppTry = false, ppBad = false, ppMs = 0, ppN = 0, hudDPR = 1, postNow = false, ppEm = { t: -9, x: 0, y: 0 }, volE = { t: -9, x: 0, y: 0, v: 0 };
+function postGL() {
+  if (ppBad) return null; if (ppTry) return PP && PP.ok ? PP : null; ppTry = true;
+  try {
+    const g = postC.getContext('webgl2', { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !window.EH_GL_ANY }); if (!g) return null;
+    const init = () => {
+      const q = g.createProgram(); for (const [t, s] of [[g.VERTEX_SHADER, `#version 300 es\nlayout(location=0) in vec2 aP; out vec2 p; void main(){ p=aP*.5+.5; gl_Position=vec4(aP,0,1); }`], [g.FRAGMENT_SHADER, FPP]]) { const h = g.createShader(t); g.shaderSource(h, s); g.compileShader(h); if (!g.getShaderParameter(h, g.COMPILE_STATUS)) { console.warn('post shader', g.getShaderInfoLog(h)); return false; } g.attachShader(q, h); }
+      g.linkProgram(q); if (!g.getProgramParameter(q, g.LINK_STATUS)) return false; g.useProgram(q); const u = PP.u = {}; for (let i = 0, n = g.getProgramParameter(q, g.ACTIVE_UNIFORMS); i < n; i++) { const a = g.getActiveUniform(q, i); u[a.name.replace('[0]', '')] = g.getUniformLocation(q, a.name); }
+      g.bindVertexArray(g.createVertexArray()); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0); g.disable(g.BLEND);
+      g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); ['uS', 'uB', 'uV', 'uE', 'uK'].forEach((k, i) => g.uniform1i(u[k], i)); PP.up = {}; PP.T = null; PP.key = ''; return true;
+    };
+    PP = { g, ok: false }; PP.ok = init(); postC.addEventListener('webglcontextlost', e => { e.preventDefault(); PP.ok = false; resize(); }); postC.addEventListener('webglcontextrestored', () => { PP.ok = init(); resize(); });
+  } catch (e) { PP = null; }
+  return PP && PP.ok ? PP : null;
+}
+function ppTex(w, h) { const g = PP.g, t = g.createTexture(); g.activeTexture(g.TEXTURE7); g.bindTexture(g.TEXTURE_2D, t); for (const k of [g.TEXTURE_MIN_FILTER, g.TEXTURE_MAG_FILTER]) g.texParameteri(g.TEXTURE_2D, k, g.LINEAR); for (const k of [g.TEXTURE_WRAP_S, g.TEXTURE_WRAP_T]) g.texParameteri(g.TEXTURE_2D, k, g.CLAMP_TO_EDGE); if (w) g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, w, h, 0, g.RGBA, g.UNSIGNED_BYTE, null); return t; }
+function ppUp(k, unit, c) { // a 2D canvas goes to the graphics card
+  const g = PP.g; let q = PP.up[k]; if (!q) q = PP.up[k] = { t: ppTex(), w: 0, h: 0 }; g.activeTexture(g.TEXTURE0 + unit); g.bindTexture(g.TEXTURE_2D, q.t);
+  if (q.w === c.width && q.h === c.height) g.texSubImage2D(g.TEXTURE_2D, 0, 0, 0, g.RGBA, g.UNSIGNED_BYTE, c); else { g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, c); q.w = c.width; q.h = c.height; }
+}
+const postOn = () => !!postGL();
+function postShow(on) { if (postNow === on) return; postNow = on; cv.style.opacity = on ? '0' : ''; postC.style.display = hudC.style.display = on ? 'block' : 'none'; }
+function postSize() {
+  const n = window.devicePixelRatio || 1; hudDPR = clamp(n, 1, LOW ? 1.75 : 2); const pd = [1, 1.1, 1.4, 2, 2][lvl('res')]; for (const c of [hudC, postC]) { const d = c === postC ? Math.min(hudDPR, Math.max(pd, DPR)) : hudDPR; c.width = W * d | 0; c.height = H * d | 0; c.style.width = W + 'px'; c.style.height = H + 'px'; }
+}
+function post() {
+  const P = PP, g = P.g, u = P.u, B = lvl('blm'), K = lookOf(), play = worldM && (mode === 'play' || mode === 'clear'), world = gmode === 'world' && ow, wb = world && ow.wb, w = bA.width, h = bA.height, q = w / W, wx = worldM ? worldM.e / DPR : 0, wy = worldM ? worldM.f / DPR : 0;
+  const L = [0, 2, 4, 4, 5][B], key = w + 'x' + h + 'x' + L;
+  if (P.key !== key) { if (P.T) for (const t of P.T) { g.deleteTexture(t.t); g.deleteFramebuffer(t.f); } P.key = key; P.T = []; for (let i = 0; i < L + 2; i++) { const s = i > 1 ? i - 1 : 0, a = Math.max(2, w >> s), b = Math.max(2, h >> s), t = ppTex(a, b), f = g.createFramebuffer(); g.bindFramebuffer(g.FRAMEBUFFER, f); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, t, 0); P.T.push({ t, f, w: a, h: b }); } }
+  const bind = (n, t) => { g.activeTexture(g.TEXTURE0 + n); g.bindTexture(g.TEXTURE_2D, t); }, draw_ = (m, T, bl) => { g.uniform1i(u.uM, m); g.bindFramebuffer(g.FRAMEBUFFER, T ? T.f : null); g.viewport(0, 0, T ? T.w : postC.width, T ? T.h : postC.height); if (bl) { g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE); } g.drawArrays(g.TRIANGLE_STRIP, 0, 4); if (bl) g.disable(g.BLEND); };
+  // light rays: refreshed at their own pace, they slide with the camera in between
+  const V = lvl('vol'), vh = [0, 20, 30, 62, 200][V]; if (V && rtime - volE.t >= 1 / vh - 0.002) { volE.v = volumetric(); volE.t = rtime; volE.x = wx; volE.y = wy; if (volE.v) ppUp('v', 2, vO); } else if (!V) volE.v = 0;
+  const vol = play && volE.v && P.up.v ? volE.v : 0, t0 = performance.now(); ppUp('s', 0, cv); const ms = performance.now() - t0; ppMs += (ms - ppMs) * 0.05;
+  if (++ppN > 90 && ppMs > 7 && !window.EH_GL_ANY) { ppBad = true; postShow(false); resize(); return; } // some browsers copy through the processor: then the old way is faster
+  let ba = 0;
+  if (B || vol) {
+    const amt = 1; ba = B ? bloomA(amt) : 1; let mask = 0;
+    if (B) {
+      if (play && rtime - ppEm.t >= (B < 2 ? 1 / 31 : 1 / 75) - 0.002) {
+        ppEm.t = rtime; ppEm.x = wx; ppEm.y = wy; ppEm.m = 0; bxC.setTransform(1, 0, 0, 1, 0, 0); bxC.globalAlpha = 1; bxC.globalCompositeOperation = 'source-over'; bxC.clearRect(0, 0, w, h); drawEmissive(bxC, q); ppUp('e', 3, bC);
+        if (!wb && asts.length) { // lit surfaces do not glow
+          bxB.setTransform(1, 0, 0, 1, 0, 0); bxB.globalAlpha = 1; bxB.globalCompositeOperation = 'source-over'; bxB.fillStyle = '#000'; bxB.fillRect(0, 0, w, h); bxB.fillStyle = '#fff'; const k = q / DPR;
+          for (const a of asts) { if (!onScr(a.x, a.y, a.R * 1.6)) continue; ppEm.m = 1; const Q = a.mesh || a, c = Math.cos(a.rot) * q, s = Math.sin(a.rot) * q, kx = a.mesh ? a.kx : 1, ky = a.mesh ? a.ky : 1; bxB.setTransform(c * kx, s * kx, -s * ky, c * ky, worldM.e * k + a.x * q, worldM.f * k + a.y * q); bxB.beginPath(); const p = Q.pts; for (let i = 0; i < p.length; i++) i ? bxB.lineTo(p[i][0], p[i][1]) : bxB.moveTo(p[i][0], p[i][1]); bxB.fill(); }
+          bxB.setTransform(1, 0, 0, 1, 0, 0); if (ppEm.m) ppUp('k', 4, bB);
+        }
+      } else if (!play && ppEm.t > -9) { ppEm.t = -9; bxC.setTransform(1, 0, 0, 1, 0, 0); bxC.globalCompositeOperation = 'source-over'; bxC.clearRect(0, 0, w, h); ppUp('e', 3, bC); }
+      if (!P.up.e) { bxC.clearRect(0, 0, w, h); ppUp('e', 3, bC); } if (!P.up.k) ppUp('k', 4, bC); mask = play && ppEm.m ? 1 : 0;
+      bind(0, P.up.s.t); bind(3, P.up.e.t); bind(4, P.up.k.t); g.uniform2f(u.uTx, 1 / w / 4, 1 / h / 4); g.uniform2f(u.uOf, play ? (wx - ppEm.x) / W : 0, play ? (wy - ppEm.y) / H : 0); g.uniform4f(u.uX, 1, mask, 0, 0); draw_(0, P.T[0]);
+      // blur pyramid: down by halves, then summed back up into one wide, soft halo
+      let src = P.T[0]; for (let i = 0; i < L; i++) { bind(0, src.t); src = P.T[i + 2]; draw_(1, src); } for (let i = L - 1; i > 0; i--) { bind(0, P.T[i + 2].t); draw_(1, P.T[i + 1], true); }
+    } else { g.uniform4f(u.uX, 0, 0, 0, 0); draw_(0, P.T[0]); }
+    // no glow may leak into the shadow of a black hole
+    const Ho = []; if (play) { const dark = (x, y, r) => { const X = wx + x, Y = wy + y; if (Ho.length < 18 && X > -r && Y > -r && X < W + r && Y < H + r) Ho.push(X, Y, r); }; if (world) { for (const o of owHoles) if (!o.white && !(o.big && wb)) dark(o.x, o.y, o.rh); if (wb && !wb.out && wb.k === 'a') dark(0, 0, wb.o.R * 0.86 * (1 - 0.94 * (wb._cv || 0))); } else dark(CX, CY, rh); } while (Ho.length < 18) Ho.push(0, 0, 0);
+    g.uniform3fv(u.uHo, Ho); g.uniform2f(u.uWH, W, H); bind(0, P.T[0].t); bind(1, B ? P.T[2].t : P.T[0].t); if (P.up.v) bind(2, P.up.v.t); g.uniform2f(u.uVo, (wx - volE.x) / W, (wy - volE.y) / H); g.uniform4f(u.uX, B ? 1 : 0, 0, vol ? Math.min(1, vol / ba) : 0, 0); draw_(2, P.T[1]);
+  }
+  // everything together
+  const sc = cv.width / postC.width, G = O('grn') / 100, hy = Math.hypot(W, H); bind(0, P.up.s.t); if (ba) bind(1, P.T[1].t);
+  g.uniform1f(u.uBa, ba); g.uniform2f(u.uWH, W, H); g.uniform2f(u.uTx, 1 / cv.width, 1 / cv.height); g.uniform2f(u.uGp, 1 / postC.width, 1 / postC.height); const f = Math.floor(rtime * 24) % 997; g.uniform4f(u.uX, sc < 0.97 ? 0.85 : sc > 1.05 ? -1 : 0, 0, f * 1.37, Math.max(1, Math.round(postC.width / W / 1.5)));
+  g.uniform4f(u.uG, K ? K.con : 0, K ? 1 - K.sat : 0, K ? K.vig / 0.62 : 0, K && G > 0 ? Math.min(1, 0.04 * G) : 0); g.uniform3fv(u.uHi, K ? K.hi.map(v => v / 255) : [1, 1, 1]); g.uniform3fv(u.uLo, K ? liftCol(K).map(v => v / 255) : [0, 0, 0]); g.uniform4f(u.uF, MIN * 0.3, hy * 0.6, MIN * 0.38, hy * 0.62); draw_(3, null);
+}
 // ================= DRAW: HUD =================
 function drawHUD() { ctx.save(); ctx.translate(SAL, SAT); drawHUDi(W - SAL - SAR, H - SAT - SAB); ctx.restore(); }
 function drawHUDi(W, H) {
@@ -8988,10 +9085,11 @@ function draw() {
     ctx.restore();
   }
   ctx.restore();
-  if (!paused && !owChoosing && !(ow && ow.out)) drawAnn();
-  bloom();
-  finPost();
-  grade();
+  const pg = finCine() < 0 && postOn(), an = !paused && !owChoosing && !(ow && ow.out), late = pg && DPR < hudDPR * 0.95, dp0 = DPR;
+  if (an && !late) drawAnn();
+  if (pg) post(); else { bloom(); finPost(); grade(); }
+  const pn = pg && !ppBad && PP.ok; postShow(pn);
+  if (pn) { ctx = hudX; DPR = hudDPR; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, hudC.width, hudC.height); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); if (an && late) drawAnn(); } // from here on: the sharp layer on top
   if (pw.slow > 0) { ctx.fillStyle = `rgba(90,120,255,${0.06 + 0.02 * Math.sin(rtime * 4)})`; ctx.fillRect(0, 0, W, H); }
   if (surge > 0) {
     const sg = ctx.createRadialGradient(CX, CY, MIN * 0.25, CX, CY, Math.hypot(W, H) * 0.6);
@@ -9005,6 +9103,7 @@ function draw() {
   drawIndicators();
   drawSticks();
   drawReticle();
+  ctx = cv2; if (pn) DPR = dp0;
   syncButtons();
 }
 let fpsA = 60, fpsMs = 16.7, fpsLast = 0;
