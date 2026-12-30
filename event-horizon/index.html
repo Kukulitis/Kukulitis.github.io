@@ -663,7 +663,6 @@ body:not(.touch) .srow2.to{display:none}
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="bolt"></i></div><div class="stx"><b>Light rays</b><small>Beams and shadows in the dust around black holes. Off on Fast quality.</small></div><label class="sl" data-sl="vol" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="vol"><output></output></label></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Asteroid surfaces</b><small>PBR lights rock, metal, ice and glass like real materials. Fast quality always uses Simple.</small></div><div class="opts sopt" data-set="pbr"><button data-v="on">PBR</button><button data-v="off">Simple</button></div></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Ambient occlusion</b><small>Soft contact shadows under objects and where they come close together.</small></div><label class="sl" data-sl="ao" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="ao"><output></output></label></div>
-<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Reflections</b><small>The glassy surface under the arena mirrors everything above it. Off on Fast quality.</small></div><label class="sl" data-sl="rfl" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="rfl"><output></output></label></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Background asteroids</b><small>The drifting field behind the arena. It is scenery only, you cannot hit it.</small></div><label class="sl" data-sl="bgd" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="bgd"><output></output></label></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="bolt"></i></div><div class="stx"><b>Screen flashes</b><small>Full-screen flashes from hits, bombs and big moments. Lower it if bright flashes bother you.</small></div><label class="sl" data-sl="fls" data-u="%"><input type="range" min="0" max="100" step="10" aria-label="fls"><output></output></label></div>
 </div>
@@ -806,7 +805,7 @@ body:not(.touch) .srow2.to{display:none}
 <script>
 'use strict';
 // Versioning: next version -> next whole number (4.00), sub version -> +0.01 (3.01)
-const VERSION = '4.62';
+const VERSION = '4.63';
 const TAU = Math.PI * 2;
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
@@ -953,7 +952,7 @@ let save = { abil: {}, abTry: {}, seen: { k: {}, b: {} }, upv: 3, dust: 0, up: {
 const SAVE0 = JSON.stringify(save);
 let lastPacked = '';
 // V4.53 settings: device options with defaults
-const OPT0 = { vm: 100, vmu: 100, vfx: 100, shk: 100, fls: 100, fps: false, lk: 100, ret: 100, stk: 100, vib: true, bgd: 100, pbr: true, rfl: 100, blm: 100, vol: 100, look: 'cinema', grn: 100, bars: true, ao: 100, tab: 'audio' };
+const OPT0 = { vm: 100, vmu: 100, vfx: 100, shk: 100, fls: 100, fps: false, lk: 100, ret: 100, stk: 100, vib: true, bgd: 100, pbr: true, blm: 100, vol: 100, look: 'cinema', grn: 100, bars: true, ao: 100, tab: 'audio' };
 const O = k => { const o = save.opt || (save.opt = {}); return o[k] ?? OPT0[k]; };
 function loadSave() {
   try {
@@ -1932,7 +1931,7 @@ function pbrIdle() {
 }
 // ================= AMBIENT OCCLUSION (V4.62) =================
 // besides the creases baked into each surface: things block soft light from whatever is right next to them. aoGround()
-// darkens the membrane under everything that floats over it, aoNear() darkens the side of a rock that faces a neighbour.
+// puts a soft dark halo behind everything, aoNear() darkens the side of a rock that faces a neighbour.
 let aoList = [];
 function aoGround() {
   aoList.length = 0; const amt = O('ao') / 100, T = gfxTier(); if (amt <= 0 || T > 2 || (mode !== 'play' && mode !== 'clear')) return;
@@ -1945,7 +1944,7 @@ function aoGround() {
   const c = stamp('ao', 32, X => { const G = X.createRadialGradient(0, 0, 0, 0, 0, 32); for (const [t, v] of [[0, 1], [0.4, 0.9], [0.55, 0.62], [0.72, 0.28], [0.88, 0.07], [1, 0]]) G.addColorStop(t, `rgba(0,0,4,${v})`); X.fillStyle = G; X.fillRect(-32, -32, 64, 64); });
   const base = Math.min(1, 0.62 * amt) * (gmode === 'world' && ow && ow.wb && ow.wb.k === 'm' ? 0.45 : 1);
   ctx.save();
-  for (const q of aoList) { const h = q.r * 1.75 + 9 * U; ctx.globalAlpha = base * q.t; ctx.drawImage(c, q.x - h, q.y + q.r * 0.42 + 4 * U - h * 0.92, h * 2, h * 1.84); }
+  for (const q of aoList) { const h = q.r * 1.75 + 9 * U; ctx.globalAlpha = base * q.t; ctx.drawImage(c, q.x - h, q.y + q.r * 0.24 + 2 * U - h, h * 2, h * 2); }
   ctx.restore();
 }
 function aoNear(a) {
@@ -1960,72 +1959,6 @@ function aoNear(a) {
     ctx.fillStyle = g; ctx.fillRect(a.x - a.R * 1.5, a.y - a.R * 1.5, a.R * 3, a.R * 3); if (++n > 5) break;
   }
   if (open) ctx.restore();
-}
-// ================= PLANAR REFLECTIONS (V4.58) =================
-// a dark glassy membrane lies under the arena. Everything above it is drawn a second time, mirrored across that plane,
-// into a small buffer; the buffer gets rippled row by row, faded toward the viewer and added under the scene.
-const rfA = document.createElement('canvas'), rfB = document.createElement('canvas'), rxA = rfA.getContext('2d'), rxB = rfB.getContext('2d');
-let rfKick = 0;
-function drawReflect() {
-  const amt = O('rfl') / 100; if (amt <= 0 || gfxTier() > 1 || (mode !== 'play' && mode !== 'clear')) return;
-  const q = LOW ? 0.25 : 1 / 3, w = Math.max(2, Math.ceil(W * q)), h = Math.max(2, Math.ceil(H * q)), g = rxA, world = gmode === 'world' && ow;
-  if (rfA.width !== w || rfA.height !== h) { rfA.width = rfB.width = w; rfA.height = rfB.height = h; }
-  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, w, h);
-  const bx = (W / 2 - camX) * q, by = (H / 2 - camY) * q;
-  // mirror across the plane under an object at (x, y) floating at height z: y' = 2(y + z) - y
-  const flip = (y, z) => g.setTransform(q, 0, 0, -q, bx, by + 2 * (y + z) * q);
-  const each = (L, z, m, fn) => { for (const o of L) if (onScr(o.x, o.y + z, m)) { flip(o.y, z); fn(o); } };
-  g.globalCompositeOperation = 'lighter';
-  // the holes: a mirrored ring and disk, with their light broken into a glittering path on the surface
-  const hole = (x, y, r, gl, rg, a) => {
-    if (Math.abs(x - camX) > W / 2 + r * 8 || Math.abs(y - camY) > H / 2 + r * 14) return;
-    const z = r * 2.1; flip(y, z); g.globalAlpha = a;
-    let k = g.createRadialGradient(x, y, r * 0.8, x, y, r * 3); k.addColorStop(0, `rgba(${gl},.5)`); k.addColorStop(1, `rgba(${gl},0)`); g.fillStyle = k; g.beginPath(); g.arc(x, y, r * 3, 0, TAU); g.fill();
-    g.save(); g.translate(x, y); g.scale(1, 0.22); k = g.createRadialGradient(0, 0, r * 0.7, 0, 0, r * 4.6); k.addColorStop(0, `rgba(${rg},.9)`); k.addColorStop(0.4, `rgba(${gl},.4)`); k.addColorStop(1, `rgba(${gl},0)`); g.fillStyle = k; g.beginPath(); g.arc(0, 0, r * 4.6, 0, TAU); g.fill(); g.restore();
-    // only a hint of the shadow, no hard rim: it must never look like a second hole
-    g.globalCompositeOperation = 'destination-out'; k = g.createRadialGradient(x, y, r * 0.35, x, y, r * 1.25); k.addColorStop(0, 'rgba(0,0,0,.75)'); k.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = k; g.beginPath(); g.arc(x, y, r * 1.25, 0, TAU); g.fill(); g.globalCompositeOperation = 'lighter';
-    g.setTransform(q, 0, 0, q, bx, by); g.fillStyle = `rgb(${rg})`;
-    const gn = Math.min(130, 30 + r * 0.9 | 0); for (let i = 0; i < gn; i++) { const f = hash2(i, 3, 5), yy = y + r * (1.6 + f * 9.5), tw = Math.sin(rtime * (0.9 + hash2(i, 4, 5) * 1.6) + i * 2.4), sp = r * (0.35 + f * 1.5); if (tw < 0) continue; g.globalAlpha = a * tw * 0.5 * (1 - f); const ww = Math.min(46 * U, r * (0.25 + 0.6 * hash2(i, 5, 5))) * tw; g.fillRect(x + (hash2(i, 6, 5) - 0.5) * 2 * sp - ww / 2, yy, ww, 3); }
-    g.globalAlpha = 1;
-  };
-  if (world) { for (const o of owHoles) if (!(o.big && ow.wb)) hole(o.x, o.y, o.rh, o.white ? '170,210,255' : TH.glow[0], o.white ? '235,245,255' : TH.ring, o.big ? 0.5 : 0.7); if (ow.wb && !ow.wb.out) hole(0, 0, ow.wb.o.R, ow.wb.k === 'm' ? '255,225,150' : '170,90,255', ow.wb.k === 'm' ? '255,248,225' : '225,190,255', 0.6); }
-  else hole(CX, CY, rh, TH.glow[0], TH.ring, 1);
-  // rocks reuse the surfaces that are already lit
-  for (const a of asts) {
-    const z = a.R * 0.95 + 9 * U; if (!onScr(a.x, a.y + z * 2, a.R * 2)) continue;
-    flip(a.y, z); g.globalAlpha = 0.6;
-    if (world && ow.wb) { g.strokeStyle = ow.wb.k === 'm' ? 'rgba(255,245,215,.7)' : 'rgba(190,120,255,.7)'; g.lineWidth = 3; g.beginPath(); g.arc(a.x, a.y, a.R, 0, TAU); g.stroke(); continue; }
-    const Q = a.mesh || a, S = Q.spr, p = Q.pb; if (!S) continue;
-    g.translate(a.x, a.y); g.rotate(a.rot); if (a.mesh) g.scale(a.kx, a.ky);
-    const la = Math.atan2(CY - a.y, CX - a.x) - a.rot, k = Math.round((Math.atan2(Math.sin(la), Math.cos(la) * (a.mesh && a.kx < 0 ? -1 : 1)) / TAU + 1) % 1 * PBR_A) % PBR_A;
-    if (p && p.have[k] && pbrOn()) g.drawImage(p.cv, (k % 4) * p.S, (k >> 2) * p.S, p.S, p.S, -p.half, -p.half, p.half * 2, p.half * 2); else g.drawImage(S.c, -S.half, -S.half, S.half * 2, S.half * 2);
-    if (S.glow) g.drawImage(S.glow, -S.half, -S.half, S.half * 2, S.half * 2);
-  }
-  g.globalAlpha = 1;
-  // craft
-  for (const d of drones) { const z = d.R * 0.95 + 11 * U; if (d.dead || (d.kind === 'lancer' && (d.st === 'aim' || d.st === 'fire')) || !onScr(d.x, d.y + z * 2, d.R * 2)) continue; flip(d.y, z); drawDrone(d, g); }
-  if (boss && !boss.beams.length && !(boss.chg && boss.chg.st === 'wind')) { g.globalAlpha = 0.8 * (boss.t0 == null ? 0 : clamp((time - boss.t0) / 0.9, 0, 1)) * (boss.tp ? clamp((time - boss.tp) / 0.5, 0, 1) : 1); flip(boss.y, boss.R * 1.05 + 14 * U); if (g.globalAlpha > 0) drawBoss(boss, g); }
-  g.globalCompositeOperation = 'lighter'; g.globalAlpha = 1;
-  if (mp) each(Object.values(mp.peers).filter(P => P.alive && P.x != null), 22 * U, 60, P => drawShipModel(g, P.sk || SKINS[0], P.x, P.y, P.ang, U, rtime, false));
-  if (ship) { flip(ship.y, 22 * U); drawShipModel(g, SK(), ship.x, ship.y, ship.ang, U, rtime, false); }
-  // lights
-  g.globalCompositeOperation = 'lighter'; g.globalAlpha = 1;
-  const dot = (x, y, z, r, col) => { g.setTransform(q, 0, 0, q, bx, by); g.fillStyle = col; g.fillRect(x - r, y + 2 * z - r * 1.6, r * 2, r * 3.2); };
-  g.globalAlpha = 0.5; for (const b of ebullets) if (onScr(b.x, b.y + 32 * U, 20)) dot(b.x, b.y, 16 * U, Math.max(3.4, b.R * 0.9), b.fc);
-  g.globalAlpha = 1; const bc = `rgb(${TH.ring})`; for (const b of bullets) if (onScr(b.x, b.y + 32 * U, 20)) dot(b.x, b.y, 16 * U, 2.6, bc);
-  for (const d of dust) if (onScr(d.x, d.y + 20 * U, 12)) dot(d.x, d.y, 10 * U, 2, 'rgb(140,255,210)');
-  let n = 0; for (const p of parts) { if (n > 350) break; if (p.size > 5 || !onScr(p.x, p.y + 28 * U, 8)) continue; n++; g.globalAlpha = p.life / p.max; dot(p.x, p.y, 14 * U, Math.max(1.6, p.size * 0.6), p.fs); }
-  g.globalAlpha = 1; g.setTransform(q, 0, 0, q, bx, by); g.scale(1, 1);
-  for (const r of rings) { if (r.r < 1) continue; g.globalAlpha = r.life / r.maxL; g.strokeStyle = `rgb(${r.col})`; g.lineWidth = r.w + 2; g.beginPath(); g.ellipse(r.x, r.y + 30 * U, r.r, r.r, 0, 0, TAU); g.stroke(); }
-  // ripples: rows slide sideways on slow waves; bombs and explosions make the surface choppier
-  rfKick = Math.max(rfKick * 0.95, Math.min(1, shake / 18 + (bw ? 0.8 : 0)));
-  const X = rxB; X.setTransform(1, 0, 0, 1, 0, 0); X.globalCompositeOperation = 'source-over'; X.globalAlpha = 1; X.clearRect(0, 0, w, h);
-  const wy = camY - H / 2, k1 = 1 + rfKick * 2.4;
-  const rs = LOW ? 2 : 1; for (let y = 0; y < h; y += rs) { const Y = (y / q + wy) / U, dx = (Math.sin(Y * 0.047 + rtime * 1.1) * 1.5 + Math.sin(Y * 0.13 - rtime * 2.1) * 0.9 + Math.sin(Y * 0.31 + rtime * 3.7) * 0.45) * k1 * q * 3 * U, sy = Math.max(0, Math.min(h - rs, y + Math.round(Math.sin(Y * 0.09 + rtime * 1.7) * k1 * 0.8))); X.drawImage(rfA, 0, sy, w, rs, dx, y, w, rs); }
-  // fresnel: a shallow angle far away reflects more than straight down
-  const f = X.createLinearGradient(0, 0, 0, h); f.addColorStop(0, 'rgba(0,0,0,1)'); f.addColorStop(1, 'rgba(0,0,0,.5)');
-  X.globalCompositeOperation = 'destination-in'; X.fillStyle = f; X.fillRect(0, 0, w, h);
-  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, 0.36 * amt); ctx.imageSmoothingQuality = 'low'; ctx.drawImage(rfB, 0, 0, W, H); ctx.restore();
 }
 // small reusable stamps for things that exist in large numbers (enemy bullets, stardust, boss bubbles)
 const stamps = new Map();
@@ -3291,6 +3224,21 @@ function pvIdle(c, dt) {
   if (sk.px && Math.random() < 0.5) pv.parts.push({ x: cx + rand(-8, 8), y: cy + 18 + bob, vx: rand(-20, 20), vy: rand(30, 70), life: 0.5, col: sk.px[Math.random() * sk.px.length | 0] });
   drawShipModel(c, sk, cx, cy + bob, pv.ang, pv.auto ? 2.1 : 2.7, t, false);
 }
+// the garage stands on a polished showroom floor: everything above the line is mirrored below it
+const pvR = document.createElement('canvas'), pvRx = pvR.getContext('2d');
+function pvFloor(c, cvs, k) {
+  const fy = Math.round((pv.h / 2 + (pv.auto ? 22 : -4) + 41) * k), W2 = cvs.width, h = Math.min(fy, cvs.height - fy); if (h < 12) return;
+  if (pvR.width !== W2 || pvR.height !== h) { pvR.width = W2; pvR.height = h; }
+  pvRx.setTransform(1, 0, 0, 1, 0, 0); pvRx.globalCompositeOperation = 'copy'; pvRx.setTransform(1, 0, 0, -1, 0, h); pvRx.drawImage(cvs, 0, fy - h, W2, h, 0, 0, W2, h);
+  pvRx.setTransform(1, 0, 0, 1, 0, 0); pvRx.globalCompositeOperation = 'destination-in';
+  const f = pvRx.createLinearGradient(0, 0, 0, h); f.addColorStop(0, 'rgba(0,0,0,.5)'); f.addColorStop(0.55, 'rgba(0,0,0,.2)'); f.addColorStop(1, 'rgba(0,0,0,0)'); pvRx.fillStyle = f; pvRx.fillRect(0, 0, W2, h);
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'destination-over';
+  const st = Math.max(1, Math.round(k)); for (let y = 0; y < h; y += st) { const u = y / k; c.drawImage(pvR, 0, y, W2, Math.min(st, h - y), Math.sin(u * 0.32 + pv.t * 1.5) * u * 0.014 * k, fy + y, W2, Math.min(st, h - y)); }
+  // the sheen where the floor begins
+  const g = c.createLinearGradient(0, fy, 0, fy + h); g.addColorStop(0, 'rgba(120,180,255,.10)'); g.addColorStop(0.35, 'rgba(120,180,255,.03)'); g.addColorStop(1, 'rgba(120,180,255,0)');
+  const m = c.createLinearGradient(0, 0, W2, 0); m.addColorStop(0, 'rgba(160,210,255,0)'); m.addColorStop(0.5, 'rgba(160,210,255,.28)'); m.addColorStop(1, 'rgba(160,210,255,0)');
+  c.fillStyle = g; c.fillRect(0, fy, W2, h); c.fillStyle = m; c.fillRect(0, fy, W2, Math.max(1, k * 0.6)); c.restore();
+}
 function pvFrame(dt, t) {
   const cvs = $('pvCv'); if (!cvs) return;
   const d = Math.min(2, window.devicePixelRatio || 1), w = cvs.clientWidth, h = cvs.clientHeight; if (!w || !h) return;
@@ -3306,6 +3254,7 @@ function pvFrame(dt, t) {
   c.globalCompositeOperation = 'lighter';
   for (let i = pv.parts.length - 1; i >= 0; i--) { const p = pv.parts[i]; p.life -= dt; if (p.life <= 0) { pv.parts.splice(i, 1); continue; } p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.95; p.vy *= 0.95; c.fillStyle = `rgba(${p.col},${Math.min(1, p.life * 2)})`; c.fillRect(p.x - 1.2, p.y - 1.2, 2.4, 2.4); }
   c.globalCompositeOperation = 'source-over';
+  if (pv.kind === 'idle') pvFloor(c, cvs, d * z);
   if (pv.cap && pv.kind === '__none__') { c.save(); c.font = `500 11px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'bottom'; c.fillStyle = 'rgba(233,238,247,.6)'; if (c.measureText(pv.cap).width < pv.w - 16) c.fillText(pv.cap, pv.w / 2, pv.h - 7); c.restore(); }
 }
 
@@ -8016,7 +7965,7 @@ function draw() {
   const shk = shake * O('shk') / 100;
   if (shk > 0) ctx.translate(shk * 0.5 * (Math.sin(rtime * 61.3) + 0.5 * Math.sin(rtime * 23.7)) / 1.5, shk * 0.5 * (Math.cos(rtime * 57.1) + 0.5 * Math.cos(rtime * 19.3)) / 1.5);
   ctx.drawImage(neb, -20 + nebOX, -20 + nebOY);
-  ctx.globalCompositeOperation = 'lighter'; drawStars(); ctx.globalCompositeOperation = 'source-over'; pbrT = LOW ? 3 : 4; drawField(); drawReflect();
+  ctx.globalCompositeOperation = 'lighter'; drawStars(); ctx.globalCompositeOperation = 'source-over'; pbrT = LOW ? 3 : 4; drawField();
   ctx.translate(W / 2 - camX, H / 2 - camY); worldM = ctx.getTransform();
   if (gmode === 'world' && mode === 'play') drawHoles();
   else {
