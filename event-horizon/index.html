@@ -661,6 +661,7 @@ body:not(.touch) .srow2.to{display:none}
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="shake"></i></div><div class="stx"><b>Screen shake</b><small>Camera shake on explosions and hits. 0% turns it off.</small></div><label class="sl" data-sl="shk" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="shk"><output></output></label></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="bolt"></i></div><div class="stx"><b>Glow</b><small>How strongly lights bloom: shots, engines, explosions, magma and black holes.</small></div><label class="sl" data-sl="blm" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="blm"><output></output></label></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Gravitational lensing</b><small>Black holes bend the space behind them. Off on Fast quality.</small></div><label class="sl" data-sl="lens" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="lens"><output></output></label></div>
+<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="bolt"></i></div><div class="stx"><b>Fluid explosions</b><small>Fire and smoke that really flow, around rocks and into black holes. At 0 you get sparks only. Off on Fast quality.</small></div><label class="sl" data-sl="flu" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="flu"><output></output></label></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="bolt"></i></div><div class="stx"><b>Dynamic lights</b><small>Shots, explosions and engines light up asteroids and ships. Off on Fast quality.</small></div><label class="sl" data-sl="dyn" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="dyn"><output></output></label></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Nebula</b><small>Clouds of 3D gas with real depth and light. At 0 you get the old flat backdrop. Off on Fast quality.</small></div><label class="sl" data-sl="nbv" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="nbv"><output></output></label></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="bolt"></i></div><div class="stx"><b>Light rays</b><small>Beams and shadows in the dust around black holes. Off on Fast quality.</small></div><label class="sl" data-sl="vol" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="vol"><output></output></label></div>
@@ -809,7 +810,7 @@ body:not(.touch) .srow2.to{display:none}
 <script>
 'use strict';
 // Versioning: next version -> next whole number (4.00), sub version -> +0.01 (3.01)
-const VERSION = '4.69';
+const VERSION = '4.70';
 const TAU = Math.PI * 2;
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
@@ -956,7 +957,7 @@ let save = { abil: {}, abTry: {}, seen: { k: {}, b: {} }, upv: 3, dust: 0, up: {
 const SAVE0 = JSON.stringify(save);
 let lastPacked = '';
 // V4.53 settings: device options with defaults
-const OPT0 = { vm: 100, vmu: 100, vfx: 100, shk: 100, fls: 100, fps: false, lk: 100, ret: 100, stk: 100, vib: true, bgd: 100, pbr: true, blm: 100, vol: 100, look: 'cinema', grn: 100, bars: true, ao: 100, m3d: true, lens: 100, dyn: 100, nbv: 100, tab: 'audio' };
+const OPT0 = { vm: 100, vmu: 100, vfx: 100, shk: 100, fls: 100, fps: false, lk: 100, ret: 100, stk: 100, vib: true, bgd: 100, pbr: true, blm: 100, vol: 100, look: 'cinema', grn: 100, bars: true, ao: 100, m3d: true, lens: 100, dyn: 100, nbv: 100, flu: 100, tab: 'audio' };
 const O = k => { const o = save.opt || (save.opt = {}); return o[k] ?? OPT0[k]; };
 function loadSave() {
   try {
@@ -1467,7 +1468,7 @@ function drawNebula() {
     const l = S(lx, ly), zl = 2; g.uniform4f(u.uL, cam[0] + l[0] * 0.9 * zl, cam[1] + l[1] * 0.9 * zl, zl, ls * (1 + bhPulse * 0.6));
     g.uniform3fv(u.uLC, li(lc)); [0, 1, 2].forEach(i => { const c = li(wb && ow.wb.k === 'm' ? ['255,176,78', '255,214,140', '214,120,46'][i] : TH.neb[i]), m = Math.max(...c, 0.02), f = Math.pow(0.5 / m, 0.45); g.uniform3fv(u['uC' + i], c.map(v => v * f)); }); // dark palettes are lifted, bright ones held back
     const si = SECTORS.findIndex(s => s.neb === TH.neb), K = NBW[si] || (wb ? [0.5, 1, 2.6, 0.8] : NBW[0]); g.uniform4fv(u.uK, K); g.uniform1f(u.uStorm, si === 7 ? 1 : 0);
-    const pts = []; if (O('dyn') > 0) for (const e of dynX) { const f = 1 - (rtime - e.t0) / e.life; if (f > 0 && f <= 1) pts.push([e.x, e.y, e.r / H * 1.5, e.col, e.i * f * 0.5]); } if (boss && boss.t0 != null) pts.push([boss.x, boss.y, boss.R * 3 / H, TH.boss, 0.7]); pts.sort((a, b) => b[4] * b[2] - a[4] * a[2]);
+    const pts = []; if (O('dyn') > 0) for (const e of dynX) { const f = 1 - (rtime - e.t0) / e.life; if (f > 0 && f <= 1) pts.push([e.x, e.y, Math.min(0.5, e.r / H * 1.1), e.col, e.i * f * f * 0.3]); } if (boss && boss.t0 != null) pts.push([boss.x, boss.y, boss.R * 3 / H, TH.boss, 0.7]); pts.sort((a, b) => b[4] * b[2] - a[4] * a[2]); { const sm = pts.slice(0, 4).reduce((s, q) => s + q[4], 0); if (sm > 0.6) for (const q of pts) q[4] *= 0.6 / sm; } /* one shared budget, however many blasts there are */
     const pv = [], pc = []; for (let i = 0; i < 4; i++) { const q = pts[i]; if (!q) { pv.push(0, 0, 0); pc.push(0, 0, 0); continue; } pv.push(...S(q[0], q[1]), q[2]); li(q[3]).forEach(v => pc.push(v * q[4])); } g.uniform3fv(u['uP[0]'], pv); g.uniform3fv(u['uPC[0]'], pc);
     if (bw) { const b = S(bw.x, bw.y); g.uniform4f(u.uBw, b[0], b[1], Math.max(0.02, bw.r / H * 2), 1 - Math.min(1, bw.r / bw.max)); } else g.uniform4f(u.uBw, 0, 0, 1, 0);
     g.uniform2fv(u.uCam, cam); g.uniform2f(u.uAsp, W / H * M, M); g.uniform1f(u.uT, rtime % 3000); g.uniform1f(u.uSteps, t ? 18 : 28); g.uniform1f(u.uAmt, O('nbv') / 100 * (wb && ow.wb.k === 'm' ? 1.5 : 0.76));
@@ -1475,6 +1476,113 @@ function drawNebula() {
     g.bindFramebuffer(g.FRAMEBUFFER, null); g.bindTexture(g.TEXTURE_2D, N.t2); g.uniform1i(u.uMode, 2); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
   }
   const k = 0.5 / 3.4, dx = (N.cx - camX) * k, dy = (N.cy - camY) * k; ctx.globalAlpha = 1; ctx.drawImage(N.c, W / 2 * (1 - M) + dx, H / 2 * (1 - M) + dy, W * M, H * M);
+}
+// ================= FLUID EXPLOSIONS (V4.70) =================
+// a small fluid simulation covers the screen. Every step it moves the gas along its own flow, lets hot gas expand, keeps
+// the little whirls alive, makes it flow around rocks and ships, and removes whatever would squash it (that last part is
+// what makes real gas roll and curl). Explosions only throw in a few fistfuls of burning gas; the rest happens by itself.
+// It sleeps, and costs nothing, whenever there is no gas on screen.
+const VFL = `#version 300 es
+precision highp float; layout(location=0) in vec4 aA; layout(location=1) in vec4 aV; uniform int uInst; uniform vec2 uDom; out vec2 p,q; out vec4 vV; flat out float vS;
+void main(){ vec2 c=vec2(gl_VertexID&1,gl_VertexID>>1); if(uInst==0){ p=c; q=vec2(0); vV=vec4(0); vS=0.; gl_Position=vec4(c*2.-1.,0,1); return; } q=c*2.-1.; vV=aV; vS=aA.w; p=(aA.xy+q*aA.z)/uDom+.5; gl_Position=vec4(p*2.-1.,0,1); }`;
+const FFL = `#version 300 es
+precision highp float; in vec2 p,q; in vec4 vV; flat in float vS; out vec4 o;
+uniform int uM; uniform sampler2D uA,uB,uC; uniform vec2 uDom,uSh,uTx; uniform float uDt,uT,uAmt; uniform vec4 uH[2],uRg; uniform vec3 uSky,uLit; uniform vec2 uLp;
+float h(vec2 a){ a=fract(a*vec2(.1031,.1030)); a+=dot(a,a.yx+33.33); return fract((a.x+a.y)*a.x); }
+float n(vec2 a){ vec2 i=floor(a),f=a-i; f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y); }
+float cu(vec2 a){ return texture(uA,a+vec2(uTx.x,0)).y-texture(uA,a-vec2(uTx.x,0)).y-texture(uA,a+vec2(0,uTx.y)).x+texture(uA,a-vec2(0,uTx.y)).x; }
+vec2 out_(vec2 w){ // pulls that do not need the solver: black holes swallow and spin the gas, an E-bomb sweeps it away
+  vec2 f=vec2(0); for(int i=0;i<2;i++){ if(uH[i].z<=0.) continue; vec2 d=uH[i].xy-w; float r=length(d)+1.; vec2 u=d/r; float k=uH[i].z*4.; float s=uH[i].w*min(2.6,k*k/(r*r)); f+=u*s+vec2(u.y,-u.x)*s*.85*sign(uH[i].w); }
+  if(uRg.w>0.){ vec2 d=w-uRg.xy; float r=length(d)+1.; f+=d/r*uRg.w*exp(-pow((r-uRg.z)/70.,2.)); } return f; }
+void main(){
+  if(uM==0){ vec2 w=(p-.5)*uDom,v=texture(uA,p+uSh).xy; vec2 b=p+uSh-(v+out_(w))*uDt/uDom; o=vec4(texture(uA,b).xy*exp(-uDt*1.15),0,0); if(b.x<0.||b.y<0.||b.x>1.||b.y>1.) o=vec4(0); }
+  else if(uM==1){ vec4 s=texture(uA,p); float c=cu(p); vec2 g=vec2(abs(cu(p+vec2(uTx.x,0)))-abs(cu(p-vec2(uTx.x,0))),abs(cu(p+vec2(0,uTx.y)))-abs(cu(p-vec2(0,uTx.y)))); g/=length(g)+4.; vec2 f=vec2(g.y,-g.x)*c; s.xy+=clamp(f*uDt*13.,-120.,120.); o=s; }
+  else if(uM==2){ float g=exp(-dot(q,q)*3.2)-.04; if(g<=0.) discard; vec2 d=q; o=vec4(vV.xy*g+d*vV.w*g*1.6,vV.z*g,0); }
+  else if(uM==3){ float r=length(q); if(r>1.) discard; o=vec4(vV.xy,0,smoothstep(1.,.75,r)); }
+  else if(uM==4){ float l=texture(uA,p-vec2(uTx.x,0)).x,r=texture(uA,p+vec2(uTx.x,0)).x,b=texture(uA,p-vec2(0,uTx.y)).y,t=texture(uA,p+vec2(0,uTx.y)).y; float c=uDom.x*uTx.x; o=vec4((r-l+t-b)*.5-texture(uA,p).z*c,0,0,1); }
+  else if(uM==5){ float l=texture(uB,p-vec2(uTx.x,0)).x,r=texture(uB,p+vec2(uTx.x,0)).x,b=texture(uB,p-vec2(0,uTx.y)).x,t=texture(uB,p+vec2(0,uTx.y)).x; o=vec4((l+r+b+t-texture(uA,p).x)*.25,0,0,1); }
+  else if(uM==6){ float l=texture(uB,p-vec2(uTx.x,0)).x,r=texture(uB,p+vec2(uTx.x,0)).x,b=texture(uB,p-vec2(0,uTx.y)).x,t=texture(uB,p+vec2(0,uTx.y)).x; vec4 s=texture(uA,p); o=vec4(s.xy-vec2(r-l,t-b)*.5,0,0); }
+  else if(uM==7){ vec2 w=(p-.5)*uDom,v=texture(uA,p).xy+out_(w); vec2 b=p+uSh-v*uDt/uDom; vec4 c=texture(uB,b); if(b.x<0.||b.y<0.||b.x>1.||b.y>1.) c=vec4(0); // move the gas, cool the fire, thin the smoke
+    float I=max(c.r,max(c.g,c.b)); if(I>1.5){ c.rgb*=(1.5+(I-1.5)*exp(-uDt*16.))/I; I=min(I,3.); } c.a=min(c.a,2.6); c.rgb*=max(0.,1.-uDt*(1.25+.3/(I+.14))); c.a*=exp(-uDt*(.5+.35/(1.+c.a*6.))); for(int i=0;i<2;i++) if(uH[i].z>0.) c*=smoothstep(uH[i].z*.95,uH[i].z*1.25,length(w-uH[i].xy)); o=c; }
+  else if(uM==8){ float g=exp(-dot(q,q)*3.2)-.04; if(g<=0.) discard; float k=n(q*2.6+vS*17.)*.65+n(q*6.+vS*31.)*.35; g*=smoothstep(.3,.72,k+.22*g)*1.7; o=vV*g; }
+  else { vec2 u=vec2(p.x,1.-p.y); vec4 c=texture(uB,u); vec2 t=uTx*1.5; float a=c.a; if(a<.004&&c.r+c.g+c.b<.004){ o=vec4(0); return; }
+    vec4 l=texture(uB,u-vec2(t.x,0)),r=texture(uB,u+vec2(t.x,0)),b=texture(uB,u-vec2(0,t.y)),d=texture(uB,u+vec2(0,t.y)); vec2 gr=vec2(r.a-l.a,d.a-b.a);
+    vec3 nr=normalize(vec3(-gr*2.6,.55)); vec2 ld=uLp-(u-.5)*uDom; float df=max(dot(nr,normalize(vec3(normalize(ld+1e-3),.55))),0.);
+    vec3 gl=vec3(0); for(int i=0;i<8;i++){ float an=float(i)*.785; vec2 e=vec2(cos(an),sin(an))*(i%2==0?9.:20.)*uTx; gl+=texture(uB,u+e).rgb; } gl/=8.; // smoke next to fire is lit by it
+    float dt_=n((u*uDom+vec2(uT*9.,0))*.045+gr*3.)*.6+n(u*uDom*.11-gr*5.)*.4; float I=max(c.r,max(c.g,c.b))*(.3+1.25*dt_),e=1.-exp(-min(I,2.6)*.8); vec3 tn=c.rgb/(I+1e-4); tn=mix(tn,vec3(1.,.42,.12),.32*(1.-e)*smoothstep(.3,.8,tn.r)); vec3 fi=tn*pow(vec3(e),vec3(1.2,1.5,2.4))*1.35+mix(tn,vec3(1.,.9,.75),.7)*pow(e,8.)*.75;
+    float al=(1.-exp(-a*1.7*(.75+.5*dt_)))*.7; vec3 sm=(vec3(.075,.078,.088)+uSky*.1+uLit*(.06+df*.5))*(1.-.35*al)+gl/(1.+gl)*.5; float ed=smoothstep(0.,.06,min(min(u.x,1.-u.x),min(u.y,1.-u.y))); fi*=ed*uAmt; al*=ed*min(1.,uAmt);
+    vec3 co=sm*al*(1.-e*.85)+fi; o=vec4(min(co,vec3(1.)),clamp(al*(1.-e*.6)+e*.25*ed,0.,1.)); o.rgb=min(o.rgb,vec3(1.)); } }`;
+let FL = null, flTry = false, flE = [], flT = 0, flLast = -1, flShown = false, flLoad = 0;
+function fluidGL() {
+  if (flTry) return FL && FL.ok ? FL : null; flTry = true;
+  try {
+    const c = document.createElement('canvas'), g = c.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, preserveDrawingBuffer: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !window.EH_GL_ANY }); if (!g) return null;
+    const init = () => {
+      if (!g.getExtension('EXT_color_buffer_float') && !g.getExtension('EXT_color_buffer_half_float')) return false;
+      const p = g.createProgram(); for (const [t, s] of [[g.VERTEX_SHADER, VFL], [g.FRAGMENT_SHADER, FFL]]) { const h = g.createShader(t); g.shaderSource(h, s); g.compileShader(h); if (!g.getShaderParameter(h, g.COMPILE_STATUS)) { console.warn('fluid shader', g.getShaderInfoLog(h)); return false; } g.attachShader(p, h); }
+      g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) return false; g.useProgram(p); const u = FL.u = {}; for (let i = 0, n = g.getProgramParameter(p, g.ACTIVE_UNIFORMS); i < n; i++) { const a = g.getActiveUniform(p, i); u[a.name] = g.getUniformLocation(p, a.name); }
+      FL.va = g.createVertexArray(); g.bindVertexArray(FL.va); FL.buf = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, FL.buf); g.bufferData(g.ARRAY_BUFFER, 32 * 256, g.DYNAMIC_DRAW); for (const i of [0, 1]) { g.enableVertexAttribArray(i); g.vertexAttribPointer(i, 4, g.FLOAT, false, 32, i * 16); g.vertexAttribDivisor(i, 1); }
+      g.uniform1i(u.uA, 0); g.uniform1i(u.uB, 1); g.uniform1i(u.uC, 2); FL.w = 0; FL.p = p; FL.ox = null; return true;
+    };
+    FL = { c, g, ok: false }; FL.ok = init(); c.addEventListener('webglcontextlost', e => { e.preventDefault(); FL.ok = false; }); c.addEventListener('webglcontextrestored', () => { FL.ok = init(); });
+  } catch (e) { FL = null; }
+  return FL && FL.ok ? FL : null;
+}
+const flOn = () => O('flu') > 0 && gfxTier() < 2 && !!fluidGL();
+function flSize() {
+  const g = FL.g, n = gfxTier() || LOW ? 150 : 232, cell = Math.max(W, H * 1.2) * 1.24 / n, vw = Math.ceil(W * 1.24 / cell), vh = Math.ceil(H * 1.24 / cell), K = 3; if (FL.w === vw && FL.h === vh && FL.cell === cell) return;
+  FL.w = vw; FL.h = vh; FL.cell = cell; FL.dw = vw * K; FL.dh = vh * K; FL.c.width = FL.dw; FL.c.height = FL.dh;
+  for (const k of ['V0', 'V1', 'P0', 'P1', 'Q', 'D0', 'D1']) {
+    if (FL[k]) { g.deleteTexture(FL[k].t); g.deleteFramebuffer(FL[k].f); } const d = k[0] === 'D', one = k[0] === 'P' || k === 'Q', w = d ? FL.dw : vw, h = d ? FL.dh : vh, t = g.createTexture(), f = g.createFramebuffer();
+    g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, t); g.texImage2D(g.TEXTURE_2D, 0, one ? g.R16F : g.RGBA16F, w, h, 0, one ? g.RED : g.RGBA, g.HALF_FLOAT, null); for (const q of [g.TEXTURE_MIN_FILTER, g.TEXTURE_MAG_FILTER]) g.texParameteri(g.TEXTURE_2D, q, g.LINEAR); for (const q of [g.TEXTURE_WRAP_S, g.TEXTURE_WRAP_T]) g.texParameteri(g.TEXTURE_2D, q, g.CLAMP_TO_EDGE);
+    g.bindFramebuffer(g.FRAMEBUFFER, f); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, t, 0); if (g.checkFramebufferStatus(g.FRAMEBUFFER) !== g.FRAMEBUFFER_COMPLETE) { FL.ok = false; return; } g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); FL[k] = { t, f, w, h };
+  }
+  FL.ox = null;
+}
+// throws burning gas into the simulation: R size on screen, heat 0..1.5, smoke 0..1.5
+function fluidBoom(x, y, R, col, heat = 1, smoke = 1, vx = 0, vy = 0) {
+  if (!flOn() || mode === 'menu' || !onScr(x, y, R * 2 + 100)) return; const c = col.split(',').map(v => Math.pow(v / 255, 2.4)), m = Math.max(...c, 0.05), t = c.map(v => 0.05 + v / m * 0.95), n = Math.round(clamp(7 + R / (9 * U), 8, 17) / (1 + flLoad * 0.12)), a0 = rand(0, TAU);
+  const q = 1 / (1 + flLoad * 0.34); flLoad += R / (45 * U); heat *= 0.35 + 0.65 * q; smoke *= 0.3 + 0.7 * q; R *= 0.62 + 0.38 * q; /* many blasts at once share the fire, so you can still see */
+  if (flE.length > 90) flE.splice(0, flE.length - 90);
+  flE.push({ x, y, vx, vy, r: R * 0.55, c: t, h: heat * 3.2, s: smoke * 2.6, p: R * 11, src: 13, t: 0, l: 0.11, k: rand(0, 9) });
+  for (let i = 0; i < n; i++) { const a = a0 + (i + rand(-0.35, 0.35)) / n * TAU, v = R * rand(1.4, 6.6); flE.push({ x: x + Math.cos(a) * R * 0.15, y: y + Math.sin(a) * R * 0.15, vx: Math.cos(a) * v + vx, vy: Math.sin(a) * v + vy, r: R * rand(0.13, 0.34), c: t, h: heat * rand(1.8, 4.4), s: smoke * rand(2.2, 4.6), p: 0, src: 2.5, t: 0, l: rand(0.14, 0.34), k: rand(0, 9) }); }
+  flT = Math.max(flT, 3.4 + R / (60 * U));
+}
+function flStep(dt) {
+  const g = FL.g, u = FL.u, world = gmode === 'world' && ow, amt = O('flu') / 100; flSize(); if (!FL.ok) return; const c = FL.cell, DW = FL.w * c, DH = FL.h * c, ox = Math.round(camX / c) * c, oy = Math.round(camY / c) * c; // the grid moves in whole cells, so flying does not blur the gas
+  let sx = 0, sy = 0; if (FL.ox == null || Math.abs(ox - FL.ox) > DW * 0.6 || Math.abs(oy - FL.oy) > DH * 0.6) { for (const k of ['V0', 'D0']) { g.bindFramebuffer(g.FRAMEBUFFER, FL[k].f); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); } } else { sx = (ox - FL.ox) / DW; sy = (oy - FL.oy) / DH; } FL.ox = ox; FL.oy = oy;
+  g.useProgram(FL.p || (FL.p = g.getParameter(g.CURRENT_PROGRAM))); g.bindVertexArray(FL.va); g.uniform2f(u.uDom, DW, DH); g.uniform1f(u.uDt, dt); g.uniform1f(u.uT, rtime % 1000);
+  const tx = (a, b) => { g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, a ? a.t : null); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, b ? b.t : null); }, to = T => { g.bindFramebuffer(g.FRAMEBUFFER, T.f); g.viewport(0, 0, T.w, T.h); g.uniform2f(u.uTx, 1 / FL.w, 1 / FL.h); }, full = m => { g.uniform1i(u.uM, m); g.uniform1i(u.uInst, 0); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); }, sw = k => { const a = FL[k + 0]; FL[k + 0] = FL[k + 1]; FL[k + 1] = a; };
+  const inst = (m, A) => { const N = Math.min(256, A.length / 8); if (!N) return; g.bufferSubData(g.ARRAY_BUFFER, 0, new Float32Array(A.length > 2048 ? A.slice(0, 2048) : A)); g.uniform1i(u.uM, m); g.uniform1i(u.uInst, 1); g.drawArraysInstanced(g.TRIANGLE_STRIP, 0, 4, N); };
+  g.bindBuffer(g.ARRAY_BUFFER, FL.buf);
+  const hs = []; if (world) { for (const h of owHoles) if (!(h.big && ow.wb) && onScr(h.x, h.y, h.rh * 5)) hs.push([h.x - ox, h.y - oy, h.rh, h.white ? -150 * U : 150 * U]); if (ow.wb && !ow.wb.out && onScr(0, 0, ow.wb.o.R * 3)) hs.unshift([-ox, -oy, ow.wb.o.R, ow.wb.k === 'm' ? -60 * U : 120 * U]); } else hs.push([CX - ox, CY - oy, rh, 150 * U]);
+  for (let i = 0; i < 2; i++) g.uniform4fv(u[`uH[${i}]`] || (u[`uH[${i}]`] = g.getUniformLocation(FL.p, `uH[${i}]`)), hs[i] || [0, 0, 0, 0]);
+  if (bw) g.uniform4f(u.uRg, bw.x - ox, bw.y - oy, bw.r, 1100 * U * Math.max(0, 1 - bw.r / bw.max)); else g.uniform4f(u.uRg, 0, 0, 0, 0);
+  g.disable(g.BLEND); g.uniform2f(u.uSh, sx, sy); tx(FL.V0); to(FL.V1); full(0); sw('V'); // flow carries itself
+  const V = [], D = [], S_ = [], k = dt / 0.1;
+  for (let i = flE.length - 1; i >= 0; i--) {
+    const e = flE[i]; e.t += dt; if (e.t > e.l) { flE.splice(i, 1); continue; } const f = 1 - e.t / e.l; e.x += e.vx * dt; e.y += e.vy * dt; const dr = Math.exp(-dt * 3); e.vx *= dr; e.vy *= dr; const X = e.x - ox, Y = e.y - oy;
+    V.push(X, Y, e.r * 1.5, e.k, e.vx * k * 0.9, e.vy * k * 0.9, e.src * f, e.p * k * f); D.push(X, Y, e.r * 1.35, e.k, e.c[0] * e.h * k * f * amt, e.c[1] * e.h * k * f * amt, e.c[2] * e.h * k * f * amt, e.s * k * f);
+  }
+  if (ship && ship.thr > 0.05) V.push(ship.x - Math.cos(ship.ang) * 22 * U - ox, ship.y - Math.sin(ship.ang) * 22 * U - oy, 26 * U, 0, -Math.cos(ship.ang) * 620 * U * ship.thr * k, -Math.sin(ship.ang) * 620 * U * ship.thr * k, 0, 0); // engine wash
+  let nb = 0; for (const L of [bullets, ebullets, missiles]) for (const b of L) if (nb < 60 && onScr(b.x, b.y, 0)) { nb++; V.push(b.x - ox, b.y - oy, 15 * U, 0, b.vx * 0.55 * k, b.vy * 0.55 * k, 0, 0); } // shots tear through the smoke
+  g.enable(g.BLEND); g.blendEquation(g.FUNC_ADD); g.blendFunc(g.ONE, g.ONE); to(FL.V0); inst(2, V);
+  for (const a of asts) if (S_.length < 1000 && onScr(a.x, a.y, a.R)) S_.push(a.x - ox, a.y - oy, a.R * 0.95, 0, a.vx || 0, a.vy || 0, 0, 0); for (const d of drones) if (!d.dead && S_.length < 1400 && onScr(d.x, d.y, d.R)) S_.push(d.x - ox, d.y - oy, d.R, 0, d.vx || 0, d.vy || 0, 0, 0);
+  if (boss) S_.push(boss.x - ox, boss.y - oy, boss.R * 0.9, 0, boss.mvx || 0, boss.mvy || 0, 0, 0); if (ship) S_.push(ship.x - ox, ship.y - oy, 14 * U, 0, ship.vx, ship.vy, 0, 0);
+  g.disable(g.BLEND); tx(FL.V0); to(FL.V1); full(1); sw('V'); // whirls
+  g.enable(g.BLEND); g.blendFunc(g.SRC_ALPHA, g.ONE_MINUS_SRC_ALPHA); to(FL.V0); inst(3, S_); g.disable(g.BLEND); // things push the gas aside
+  tx(FL.V0); to(FL.Q); full(4); g.bindFramebuffer(g.FRAMEBUFFER, FL.P0.f); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); for (let i = 0, N = gfxTier() ? 14 : 22; i < N; i++) { tx(FL.Q, FL.P0); to(FL.P1); full(5); sw('P'); }
+  tx(FL.V0, FL.P0); to(FL.V1); full(6); sw('V');
+  tx(FL.V0, FL.D0); to(FL.D1); full(7); sw('D'); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE); to(FL.D0); inst(8, D); g.disable(g.BLEND);
+}
+function flDraw() {
+  const g = FL.g, u = FL.u, n3 = s => s.split(',').map(v => v / 255); g.disable(g.BLEND); g.bindVertexArray(FL.va); g.bindFramebuffer(g.FRAMEBUFFER, null); g.viewport(0, 0, FL.dw, FL.dh); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, FL.D0.t); g.uniform2f(u.uTx, 1 / FL.dw, 1 / FL.dh); g.uniform1f(u.uAmt, Math.min(1.2, 0.4 + 0.6 * O('flu') / 100));
+  g.uniform3fv(u.uSky, n3(TH.neb[0])); g.uniform3fv(u.uLit, n3(TH.glow[0])); g.uniform2f(u.uLp, (W / 2 - lensX > -1e6 ? lensX - W / 2 : 0) + camX - FL.ox, (Math.abs(lensY) < 1e6 ? lensY - H / 2 : 0) + camY - FL.oy); g.uniform1i(u.uInst, 0); g.uniform1i(u.uM, 9); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+}
+function fluid() {
+  flShown = false; if (mode !== 'play' && mode !== 'clear') { flT = 0; flE.length = 0; if (FL) FL.ox = null; return; } if (flT <= 0 || !flOn()) return;
+  let dt = flLast < 0 ? 0 : clamp(time - flLast, 0, 0.034); flLast = time; flLoad *= Math.exp(-dt * 2.6); if (dt > 0) { flT -= dt; if (flT <= 0) { FL.ox = null; return; } flStep(dt); if (!FL.ok) return; flDraw(); } if (FL.ox == null) return;
+  flShown = true; const DW = FL.w * FL.cell, DH = FL.h * FL.cell; ctx.globalAlpha = Math.min(1, flT * 1.5); ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(FL.c, FL.ox - DW / 2, FL.oy - DH / 2, DW, DH); ctx.globalAlpha = 1;
 }
 // ================= 3D DRONES AND BOSSES (V4.68) =================
 // every machine is a list of parts. A part is a mesh made once from the kit below, plus a function that says where it
@@ -2128,6 +2236,7 @@ function part(x, y, vx, vy, life, col, size, g = 0.3, drag = 0.985) {
   parts.push({ x, y, vx, vy, life, max: life, fs: 'rgb(' + col + ')', size, g, drag });
 }
 function burst(x, y, n, col, spd, life, size, g = 0.3) {
+  if (n > 12 && flOn()) { n = n * 0.45 | 0; size *= 0.8; } // the gas does most of the work now, these are only the sparks
   for (let i = 0; i < n; i++) {
     const a = rand(0, TAU), s = rand(0.15, 1) * spd * U;
     part(x, y, Math.cos(a) * s, Math.sin(a) * s, rand(0.4, 1) * life, col, rand(0.6, 1.5) * size * Math.max(1, U), g);
@@ -2428,8 +2537,8 @@ function dynCollect() {
   for (const d of drones) if (!d.dead) add(d.x, d.y, d.st === 'aim' || d.st === 'wind' ? 170 * U : 80 * U, (DK[d.kind] || DK.drone).c, d.st === 'aim' || d.st === 'wind' ? 0.9 : 0.35, 0, d);
   if (gmode === 'world' && ow) for (const o of owOrbs) if (!ow.taken[o.ck]) add(o.x, o.y, 95 * U, (OTYPE[o.t] || OTYPE.a).c, 0.45);
   // the light also catches the dust behind it
-  let n = 0; ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  for (const l of dynL) { if (l.bg < 0.01 || ++n > 24) continue; const col = q16(l.col), c = stamp('dl' + col, 32, X => { const G = X.createRadialGradient(0, 0, 0, 0, 0, 32); for (const [t, v] of [[0, 1], [0.2, 0.62], [0.45, 0.25], [0.75, 0.06], [1, 0]]) G.addColorStop(t, `rgba(${col},${v})`); X.fillStyle = G; X.fillRect(-32, -32, 64, 64); }), R = l.r * 1.15; ctx.globalAlpha = Math.min(1, l.bg); ctx.drawImage(c, l.x - R, l.y - R, R * 2, R * 2); }
+  let n = 0, bs_ = 0; for (const l of dynL) bs_ += l.bg; const bf = bs_ > 0.5 ? (0.5 + 0.25 * (1 - Math.exp(0.5 - bs_))) / bs_ : 1; ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (const l of dynL) { if (l.bg * bf < 0.006 || ++n > 24) continue; const col = q16(l.col), c = stamp('dl' + col, 32, X => { const G = X.createRadialGradient(0, 0, 0, 0, 0, 32); for (const [t, v] of [[0, 1], [0.2, 0.62], [0.45, 0.25], [0.75, 0.06], [1, 0]]) G.addColorStop(t, `rgba(${col},${v})`); X.fillStyle = G; X.fillRect(-32, -32, 64, 64); }), R = l.r * 1.15; ctx.globalAlpha = Math.min(1, l.bg * bf); ctx.drawImage(c, l.x - R, l.y - R, R * 2, R * 2); }
   ctx.restore();
 }
 // the strongest few lights reaching a point
@@ -3058,6 +3167,7 @@ function shipBoom(x, y, sk, mine) {
   burst(x, y, 110, col, 330, 1.7, 2.6);
   burst(x, y, 50, '255,170,70', 160, 1.4, 2.2, 0.15);
   for (let i = 0; i < 14; i++) { const a = rand(0, TAU), s_ = rand(160, 460) * U; part(x, y, Math.cos(a) * s_, Math.sin(a) * s_, rand(1.2, 2.2), st, rand(3, 5.5) * Math.max(1, U), 0, 0.975); }
+  fluidBoom(x, y, 74 * U, '255,150,60', 1.2, 1.1); fluidBoom(x, y, 40 * U, col, 0.9, 0.3);
   ring(x, y, 170, '255,255,255', 0.45, 6);
   ring(x, y, 280, col, 1.0, 5);
   ring(x, y, 420, col, 1.7, 2);
@@ -3084,6 +3194,7 @@ function breakAst(j, scored) {
   burst(a.x, a.y, 8 + a.size * 9, am.lite, 70 + a.size * 50, 1.0, 2);
   burst(a.x, a.y, 4 + a.size * 5, am.edge, 50 + a.size * 30, 1.3, 3);
   if (am.glow) burst(a.x, a.y, 6 + a.size * 4, am.glow, 90 + a.size * 30, 0.7, 2);
+  fluidBoom(a.x, a.y, a.R * 0.8, am.glow || '255,140,60', am.glow ? 0.7 : 0.3, 0.55 + 0.2 * a.size, (a.vx || 0) * 0.5, (a.vy || 0) * 0.5);
   ring(a.x, a.y, 20 + a.size * 22, am.edge, 0.4, 2);
   sfx.boom(0.35 + 0.2 * a.size); shake = Math.min(25, shake + a.size * 2);
   if (a.size > 1) for (const ch of splitAst(a)) asts.push(ch);
@@ -3106,6 +3217,7 @@ function killDrone(i, scored) {
   if (d.mini) { ring(d.x, d.y, 200, '255,90,90', 0.8, 5); shake = Math.min(25, shake + 10); }
   burst(d.x, d.y, 40, K.c, 220, 1.0, 2.2);
   burst(d.x, d.y, 20, '255,220,180', 120, 0.6, 2);
+  fluidBoom(d.x, d.y, d.R * (d.mini ? 1.7 : 2.2), K.c, 1, 0.9, (d.vx || 0) * 0.4, (d.vy || 0) * 0.4);
   ring(d.x, d.y, 70, K.c, 0.45, 3);
   sfx.boom(0.8); shake = Math.min(25, shake + 6);
   if (scored && !tut && dropRoll(K.pk * S.luck)) dropPickup(d.x, d.y);
@@ -3117,7 +3229,7 @@ function killBoss() {
   dropDust(b.x, b.y, 18, 3);
   for (let k = 0; k < 6; k++) queue.push({ t: k * 0.18, f: () => {
     const x = b.x + rand(-40, 40) * U, y = b.y + rand(-40, 40) * U;
-    burst(x, y, 70, k % 2 ? TH.boss : '255,240,200', 380, 1.8, 3); ring(x, y, 160 + k * 40, TH.boss, 0.8, 4); sfx.boom(1.4);
+    burst(x, y, 70, k % 2 ? TH.boss : '255,240,200', 380, 1.8, 3); ring(x, y, 160 + k * 40, TH.boss, 0.8, 4); sfx.boom(1.4); fluidBoom(x, y, (50 + k * 8) * U, k % 2 ? TH.boss : '255,150,60', 1.1, 1.1);
   } });
   save.orbs = save.orbs || { void: 0, stellar: 0 }; save.orbs.void++; secOrbs++; persist();
   announce('Boss defeated', { big: true, sub: '+1 ship  ·  +1 bomb  ·  +1 Void Orb', col: TH.boss, dur: 2.8, now: true });
@@ -5140,7 +5252,7 @@ function owEvApply(e) {
   const near = Math.hypot(x - camX, y - camY) < Math.max(W, H) * 1.2;
   if (near) {
     flash = 0.9; flashCol = '255,210,240'; shake = Math.min(30, shake + 22); sfx.boom(1.4);
-    burst(x, y, 160, '255,120,210', 520, 1.6, 3); burst(x, y, 90, '255,255,255', 700, 0.9, 2.4); burst(x, y, 60, ORBS[kind].col, 300, 2.2, 2.6);
+    fluidBoom(x, y, 130 * U, '255,90,200', 1.4, 0.9); burst(x, y, 160, '255,120,210', 520, 1.6, 3); burst(x, y, 90, '255,255,255', 700, 0.9, 2.4); burst(x, y, 60, ORBS[kind].col, 300, 2.2, 2.6);
     ring(x, y, 260, '255,255,255', 0.5, 7); ring(x, y, 480, '255,110,200', 1.1, 6); ring(x, y, 760, '255,110,200', 1.8, 3);
     if (ship) { const dx = ship.x - x, dy = ship.y - y, d = Math.hypot(dx, dy) || 1; if (d < 900 * U) { const f = (1 - d / (900 * U)) * 900 * U; ship.vx += dx / d * f; ship.vy += dy / d * f; } }
   }
@@ -5320,7 +5432,7 @@ function owEvTick(dt) {
       if (d < 80 * U && ship.inv <= 0 && !(ow.safe > 0)) hurt();
       if (d < 320 * U) { const f = (1 - d / (320 * U)) * 520 * U; ship.vx += (ship.x - m.x) / (d || 1) * f; ship.vy += (ship.y - m.y) / (d || 1) * f; }
     }
-    if (Math.abs(m.x - camX) < W && Math.abs(m.y - camY) < H) { burst(m.x, m.y, 50, '255,150,80', 300, 0.9, 2.6); burst(m.x, m.y, 30, '255,240,200', 200, 0.5, 2); ring(m.x, m.y, 150, '255,170,90', 0.6, 4); shake = Math.min(25, shake + 6); sfx.boom(0.7); }
+    if (Math.abs(m.x - camX) < W && Math.abs(m.y - camY) < H) { fluidBoom(m.x, m.y, 70 * U, '255,130,50', 1.2, 1.2); burst(m.x, m.y, 50, '255,150,80', 300, 0.9, 2.6); burst(m.x, m.y, 30, '255,240,200', 200, 0.5, 2); ring(m.x, m.y, 150, '255,170,90', 0.6, 4); shake = Math.min(25, shake + 6); sfx.boom(0.7); }
   }
 }
 function owMeteorGone(id) {
@@ -5433,7 +5545,7 @@ function owWbOutro(B, now) {
       if (vis && Math.random() < 0.15 + e * 0.25) { const a = rand(0, TAU), r = rand(0.4, 1.1) * R; burst(Math.cos(a) * r, Math.sin(a) * r, 10, Math.random() < 0.5 ? '255,255,255' : B.col, 260, 0.6, 2.2); if (Math.random() < 0.3) sfx.boom(0.3); }
     }
     if (e >= WB_DIE) once('blast', () => {
-      if (vis) { burst(0, 0, 240, B.col, 760, 2, 3); burst(0, 0, 140, '255,255,255', 950, 1.2, 2.6); ring(0, 0, 420, '255,255,255', 0.8, 9); ring(0, 0, 820, B.col, 1.6, 6); ring(0, 0, 1400, B.col, 2.6, 3); shake = Math.min(30, shake + 26); }
+      if (vis) { fluidBoom(0, 0, 190 * U, B.col, 1.5, 1.1); burst(0, 0, 240, B.col, 760, 2, 3); burst(0, 0, 140, '255,255,255', 950, 1.2, 2.6); ring(0, 0, 420, '255,255,255', 0.8, 9); ring(0, 0, 820, B.col, 1.6, 6); ring(0, 0, 1400, B.col, 2.6, 3); shake = Math.min(30, shake + 26); }
       flash = 1; flashCol = B.k === 'm' ? '255,250,230' : '210,160,255'; sfx.boom(1.7); tone(70, 1.4, 'sine', 0.2, 30); buzz([80, 40, 160]);
     });
     // the orb takes shape: light streams in from all around
@@ -7319,6 +7431,7 @@ function update(dt, rdt) {
 }
 function explodeMissile(m, o) {
   burst(m.x, m.y, 26, '255,190,110', 200, 0.8, 2.4); burst(m.x, m.y, 12, '255,255,255', 120, 0.4, 2);
+  fluidBoom(m.x, m.y, 27 * U, '255,150,60', 1, 0.8, m.vx * 0.15, m.vy * 0.15);
   ring(m.x, m.y, 60, '255,180,100', 0.35, 3); sfx.boom(0.45);
   if (o) hitObj(o, 3 * S.dmg);
   for (const t of targets()) { if (t.dead || t === o) continue; if (dist2(t, m) < (55 * U + t.R) ** 2) hitObj(t, 1.2 * S.dmg); }
@@ -8241,6 +8354,7 @@ function drawEmissive(g, q) {
   const jet = (x, y, an, col, p) => orb(x - Math.cos(an) * 12 * U, y - Math.sin(an) * 12 * U, (8 + 7 * p) * U, col, p);
   if (mp) for (const id in mp.peers) { const P = mp.peers[id]; if (P.alive && onScr(P.x, P.y, 60)) jet(P.x, P.y, P.ang, P.col || '200,150,255', 0.45); }
   if (ship && ship.thr > 0.1) jet(ship.x, ship.y, ship.ang, trailCol(), 0.55 * ship.thr + 0.1 * Math.sin(rtime * 40));
+  if (flShown) { g.globalAlpha = 0.2 * Math.min(1, flT * 1.5); g.drawImage(FL.c, FL.ox - FL.w * FL.cell / 2, FL.oy - FL.h * FL.cell / 2, FL.w * FL.cell, FL.h * FL.cell); g.globalAlpha = 1; }
   // shots, sparks and shockwaves
   const bs = BS(), bc = /^\d+,\d+,\d+$/.test(bs.col || '') ? bs.col : '200,235,255', bk = bs.rar === 'basic' ? 0.35 : 0.8;
   for (const b of bullets) if (onScr(b.x, b.y, 20)) orb(b.x, b.y, 8 * Math.max(1, U), bc, bk);
@@ -8534,6 +8648,7 @@ function draw() {
   units3DPre();
   for (const d of drones) { if (d.mini) drawMini(d); else { drawDrone(d); droneHp(d); } }
   if (boss) drawBoss(boss);
+  fluid();
   ctx.globalCompositeOperation = 'lighter';
   const ds = Math.max(3, 4 * U);
   if (dust.length) {
