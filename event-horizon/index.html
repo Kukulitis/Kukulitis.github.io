@@ -810,7 +810,7 @@ body:not(.touch) .srow2.to{display:none}
 <script>
 'use strict';
 // Versioning: next version -> next whole number (4.00), sub version -> +0.01 (3.01)
-const VERSION = '4.76';
+const VERSION = '4.77';
 const TAU = Math.PI * 2;
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
@@ -1751,22 +1751,24 @@ function softRays(c, r0, L, col, al, n, t) { c.save(); c.globalCompositeOperatio
 // round the surface, ships and E-bombs push them aside. The graphics card moves them all; nothing here is a recording.
 const VSW = `#version 300 es
 precision highp float; layout(location=0) in vec3 aP; layout(location=1) in vec3 aV; out vec3 vP; out vec3 vV; out vec4 vC; out float vA;
-uniform int uDraw,uBn,uIn,uMode; uniform mat3 uR; uniform float uDt,uT,uSt,uAnti,uView,uPx,uPw,uFlash,uIn2,uFade; uniform vec4 uB[56],uI[10]; uniform vec2 uIs[10]; uniform vec4 uShip,uRing;
+uniform int uDraw,uBn,uIn,uMode; uniform mat3 uR; uniform float uDt,uT,uSt,uAnti,uView,uPx,uPw,uFlash,uPul,uFade; uniform vec4 uB[56],uI[10]; uniform vec2 uIs[10]; uniform vec4 uShip,uRing;
 float h(float n){ uint x=uint(gl_VertexID)*1664525u+uint(n*7919.)*1013904223u; x^=x>>15u; x*=2246822519u; x^=x>>13u; x*=3266489917u; x^=x>>16u; return float(x>>8u)/16777215.; }
 vec3 dirOf(float a,float b){ float z=a*2.-1.,t=b*6.28318,r=sqrt(max(0.,1.-z*z)); return vec3(r*cos(t),z,r*sin(t)); }
 // where this particle wants to be. kind: 0 surface, 1 inside, 2 the stream (Matter breathes out, Antimatter breathes in)
 vec3 home(float t,out float kind,out float ph,out vec3 d0){ float k=h(1.); d0=dirOf(h(2.),h(3.)); vec3 w=vec3(sin(d0.y*4.+t*.35+h(4.)*.6),sin(d0.z*4.-t*.3),sin(d0.x*4.+t*.27)); d0=normalize(d0+.10*w+.05*sin(d0.zxy*11.+t*.5)); ph=0.; // slow currents gather the points into streaks
-  float n=sin(d0.x*5.+t*1.3)*sin(d0.y*6.-t*1.05)*sin(d0.z*5.+t*.8); float r;
-  if(k<.76){ kind=0.; r=1.+(.014+.075*uSt)*n+(h(5.)-.5)*(.02+.03*uSt)+uSt*.42*pow(max(n,0.),2.)*step(.35,h(6.)); }
-  else if(k<.83){ kind=1.; r=.96*pow(h(5.),.45); if(uAnti>.5) r=.62+.38*h(5.); }
+  float s2=smoothstep(.12,.5,uSt),s3=smoothstep(.6,1.,uSt),n=sin(d0.x*5.+t*1.3)*sin(d0.y*6.-t*1.05)*sin(d0.z*5.+t*.8); float r;
+  if(k<.76){ kind=0.; r=1.+(.014+.075*uSt)*n+(h(5.)-.5)*(.02+.03*uSt)+uSt*.42*pow(max(n,0.),2.)*step(.35,h(6.));
+    float cr=abs(sin(d0.x*3.3+1.)+sin(d0.y*3.9+d0.x*1.7)+sin(d0.z*3.5-1.2)),wd=.055*s2+.20*s3; if(cr<wd){ kind=.25; float q=h(22.); r*=mix(1.,mix(.30,1.,pow(q,.7)),s2); d0=normalize(d0+.12*(1.-q)*vec3(sin(t*1.9+q*9.),cos(t*1.6+q*8.),sin(t*1.4+q*7.))); } // along the fissures the shell runs inward to the core as threads
+    }
+  else if(k<.83){ kind=1.; r=.96*pow(h(5.),.45); if(uAnti>.5) r=.62+.38*h(5.); float co=(.25+.11*s3)*(1.+.07*sin(t*(2.6+2.4*s3)))*(uAnti>.5?.86+.14*h(7.):pow(h(7.),.36)); co*=1.+.16*s3*sin(d0.x*7.+t*3.)*sin(d0.y*8.-t*2.6); r=mix(r,co,smoothstep(h(6.)*.6,h(6.)*.6+.4,s2)); if(s2>.5) kind=1.25; }
   else { kind=2.; ph=fract(h(5.)+t*(.05+.06*h(6.))*(1.+uSt*.8)); float q=uAnti>.5?1.-ph:ph; r=1.+(1.15+.35*uSt)*q*q*(.35+.65*h(7.)); float a=q*(uAnti>.5?2.4:.9); d0=vec3(cos(a)*d0.x-sin(a)*d0.z,d0.y*(1.-.35*q),sin(a)*d0.x+cos(a)*d0.z); }
-  return d0*r*uR; }
+  return d0*r*(1.+uPul*(kind>1.5?.5:1.))*uR; }
 void main(){ float kind,ph; vec3 d0,hm=home(uT,kind,ph,d0),p=aP,v=aV; gl_Position=vec4(2.,2.,2.,1.); gl_PointSize=1.; vC=vec4(0); vA=0.;
   if(uDraw==0){ float dt=uDt;
     if(uMode==1){ p=hm; v=vec3(0); } // start
     else if(uMode==2){ vec3 d=normalize(dirOf(h(8.),h(9.))+.001); p=d*.02; float s=h(10.); v=d*(1.1+5.2*s*s)*(h(1.)<.35?1.25:1.); } // the supernova throws every single one out
     else if(uMode==3){ v*=exp(-dt*1.05); v+=.10*sin(p.yzx*3.+uT*1.2+h(4.)*6.)*dt*6.; p+=v*dt; }
-    else { float k=kind>1.5?60.:mix(46.,85.,h(11.)),c=kind>1.5?11.:7.5; if(kind<.5&&h(21.)<.17){ k=7.; c=2.3; } /* some is only loosely held: these get carried away */ vec3 a=(hm-p)*k-v*c; if(kind>1.5&&(ph<uDt*.3||ph>1.-uDt*.3)){ p=hm; v=vec3(0); a=vec3(0); }
+    else { float k=kind>1.5?60.:kind>.9?70.:mix(46.,85.,h(11.)),c=kind>1.5?11.:7.5; if(kind<.2&&h(21.)<.17){ k=7.; c=2.3; } /* some is only loosely held: these get carried away */ vec3 a=(hm-p)*k-v*c; if(kind>1.5&&(ph<uDt*.3||ph>1.-uDt*.3)){ p=hm; v=vec3(0); a=vec3(0); }
       for(int i=0;i<uBn;i++){ vec4 b=uB[i]; vec3 d=vec3(p.xy-b.xy,p.z*.6); float q=dot(d,d); if(q>.09) continue; float w=exp(-q*150.); v=mix(v,vec3(b.zw*(.75+.5*h(12.)),v.z)+d*5.,min(1.,w*dt*26.)); } // caught in the wake of a shot
       vec3 n=normalize(p+1e-4); for(int i=0;i<uIn;i++){ vec4 b=uI[i]; vec3 d=p-b.xyz; float q=dot(d,d),age=b.w; if(age<.12) v+=(normalize(d+b.xyz*.55)*(.6+h(13.)*1.3))*exp(-q*uIs[i].y)*uIs[i].x*dt*85.; float g=acos(clamp(dot(n,normalize(b.xyz)),-1.,1.))-age*2.7; v+=n*exp(-g*g*42.)*exp(-age*1.7)*uIs[i].x*dt*6.; } // hit: splash, then a ripple that runs round
       if(uShip.w>0.){ vec3 d=vec3(p.xy-uShip.xy,p.z*.8); float q=dot(d,d); v+=normalize(d+1e-4)*exp(-q*14.)*uShip.w*dt*34.; }
@@ -1774,8 +1776,10 @@ void main(){ float kind,ph; vec3 d0,hm=home(uT,kind,ph,d0),p=aP,v=aV; gl_Positio
       v+=normalize(vec3(h(14.),h(15.),h(16.))-.5)*uFlash*dt*1.; v+=a*dt; float s=length(v); if(s>7.) v*=7./s; p+=v*dt; }
     vP=p; vV=v; return; }
   vP=p; vV=v; float s=1./(1.-p.z*.13),sp=length(v),sz=h(17.); gl_Position=vec4(p.xy*s/uView*vec2(1.,-1.),0.,1.); float big=step(.985,sz); gl_PointSize=uPx*(1.05+.9*sz+big*1.6)*s*(uMode==3?1.25:1.);
-  float front=smoothstep(-1.05,.95,p.z),tw=.72+.28*sin(uT*(2.+5.*h(18.))+h(19.)*40.),hot=clamp(sp*.42+uFlash*.10+.25*big,0.,1.); vec3 lo=mix(mix(vec3(1.,.24,.04),vec3(1.,.50,.13),h(20.)),mix(vec3(.30,.12,1.),vec3(.62,.24,1.),h(20.)),uAnti),hi=mix(vec3(1.,.83,.56),vec3(.90,.74,1.),uAnti);
-  float al=mix(.20,.92,front)*tw; if(kind>1.5) al*=sin(ph*3.14159)*1.35; else if(kind>.5) al*=uAnti>.5?.5:.38; al*=smoothstep(uView,uView*.86,length(p.xy)*s)*uPw; if(uMode==3) al*=uFade; vC=vec4(mix(lo,hi,hot*hot*.85+.12*front),1.); vA=al*(.62+.5*hot); }`;
+  float front=smoothstep(-1.05,.95,p.z),tw=.72+.28*sin(uT*(2.+5.*h(18.))+h(19.)*40.),hot=clamp(sp*.42+uFlash*.10+.25*big,0.,1.); float s2=smoothstep(.12,.5,uSt),s3=smoothstep(.6,1.,uSt); vec3 lo=mix(mix(vec3(1.,.24,.04),vec3(1.,.50,.13),h(20.)),mix(vec3(.30,.12,1.),vec3(.62,.24,1.),h(20.)),uAnti),hi=mix(vec3(1.,.83,.56),vec3(.90,.74,1.),uAnti); float hq=h(20.);
+  lo=mix(lo,mix(mix(vec3(1.,.36,.03),vec3(1.,.66,.16),hq),mix(vec3(.55,.10,1.),vec3(.95,.22,.95),hq),uAnti),s2*.85); lo=mix(lo,mix(mix(vec3(.95,.045,.03),vec3(1.,.20,.05),hq),mix(vec3(.05,.22,1.),vec3(.20,.62,1.),hq),uAnti),s3*.92); // amber, gold, crimson / violet, magenta, ice blue
+  vec3 core=mix(mix(vec3(1.,.74,.34),vec3(1.,.50,.92),uAnti),mix(vec3(.55,.78,1.),vec3(1.,.20,.62),uAnti),s3); if(kind>.9&&kind<1.5) lo=mix(lo,core,s2); if(kind>.2&&kind<.3) lo=mix(core,lo,smoothstep(.35,.95,length(p)));
+  float al=mix(.20,.92,front)*tw; if(kind>1.5) al*=sin(ph*3.14159)*1.35; else if(kind>.5) al*=mix(uAnti>.5?.5:.38,uAnti>.5?1.05+.35*s3:.46+.02*s3,s2); else if(kind>.2) al*=1.+.35*s2; else al*=1.-.18*s3*front; al*=smoothstep(uView,uView*.86,length(p.xy)*s)*uPw; if(uMode==3) al*=uFade; vC=vec4(mix(lo,hi,hot*hot*.85+.12*front),1.); vA=al*(.62+.5*hot); }`;
 const FSW = `#version 300 es
 precision highp float; in vec3 vP; in vec3 vV; in vec4 vC; in float vA; out vec4 o; void main(){ vec2 q=gl_PointCoord*2.-1.; float r=dot(q,q); if(r>1.) discard; float a=(exp(-r*2.6)-.074)*1.08*vA; vec3 c=vC.rgb*a; o=vec4(c,max(c.r,max(c.g,c.b))); }`;
 let SW = null, swTry = false;
@@ -1800,7 +1804,9 @@ function swarm3D(B, pw, blast, fade = 1) {
   const view = blast == null ? 2.7 : 4.6, half = R * view, px = Math.min(LOW || T ? 900 : 1500, Math.max(64, Math.ceil(half * 2 * sc))), dt = clamp(rtime - (S.lt || rtime), 0, 0.034); S.lt = rtime; if (S.c.width < px || S.c.width > px * 1.5) S.c.width = S.c.height = px; const sz = S.c.width;
   let mode = blast == null ? 0 : 3; if (S.of !== B) { S.of = B; S.bl = false; mode = blast == null ? 1 : 2; if (blast != null) S.bl = true; B._sw = B.stage; } else if (blast != null && !S.bl) { S.bl = true; mode = 2; }
   g.useProgram(S.p); const rot = m3(rY(t * (anti ? -0.16 : 0.12)), m3(rX(0.42 + 0.06 * Math.sin(t * 0.23)), rZ(-0.18 + 0.05 * Math.sin(t * 0.17)))); g.uniformMatrix3fv(u.uR, false, rot);
-  B._sw = lerp(B._sw == null ? B.stage : B._sw, B.stage + (B.out ? 1 : 0), Math.min(1, dt * 1.6)); g.uniform1f(u.uSt, clamp((B._sw - 1) / 2, 0, 1.4)); g.uniform1f(u.uT, t); g.uniform1f(u.uAnti, anti ? 1 : 0); g.uniform1f(u.uView, view); g.uniform1f(u.uPx, Math.max(1.5, 1.75 * sz / (half * 2) * Math.max(1, U))); g.uniform1f(u.uPw, pw); g.uniform1f(u.uFade, fade); g.uniform1f(u.uFlash, B.o.hit > 0 ? 1 : B.inv > 0 ? clamp(B.inv, 0, 1) : 0);
+  B._sw = lerp(B._sw == null ? B.stage : B._sw, B.stage + (B.out ? 1 : 0), Math.min(1, dt * 1.6)); { if (B._ss == null) B._ss = B.stage; if (B._ss !== B.stage) { B._ss = B.stage; B._pt = rtime; for (let i = 0; i < 5; i++) { B.imp = B.imp || []; const a = i / 5 * TAU + rand(0, 1); B.imp.push({ x: Math.cos(a), y: Math.sin(a), z: 0.3, t: rtime + 0.42, pw: 1.7, w: 24 }); } }
+    const a = B._pt == null ? 9 : rtime - B._pt, pl = a < 0.42 ? -0.26 * Math.sin(a / 0.42 * Math.PI / 2) : a < 3 ? -0.26 * Math.exp(-(a - 0.42) * 16) + 0.34 * Math.sin(Math.min(1, (a - 0.42) * 5) * Math.PI / 2) * Math.exp(-(a - 0.42) * 2.6) : 0; g.uniform1f(u.uPul, blast == null ? pl : 0); } // draws a breath, then lets go
+  g.uniform1f(u.uSt, clamp((B._sw - 1) / 2, 0, 1.4)); g.uniform1f(u.uT, t); g.uniform1f(u.uAnti, anti ? 1 : 0); g.uniform1f(u.uView, view); g.uniform1f(u.uPx, Math.max(1.5, 1.75 * sz / (half * 2) * Math.max(1, U))); g.uniform1f(u.uPw, pw); g.uniform1f(u.uFade, fade); g.uniform1f(u.uFlash, B.o.hit > 0 ? 1 : B.inv > 0 ? clamp(B.inv, 0, 1) : 0);
   const b = [], lim = R * 2.5, take = (o, k) => { if (b.length < 224 && Math.abs(o.x) < lim && Math.abs(o.y) < lim) b.push(o.x / R, o.y / R, o.vx / R * k, o.vy / R * k); };
   if (blast == null) { for (const o of bullets) take(o, 0.5); for (const o of missiles) take(o, 0.7); for (const o of rbul) take(o, 0.5); for (let i = ebullets.length - 1; i >= 0; i--) take(ebullets[i], 1); for (const d of drones) if (!d.dead) take(d, 0.8); } // newest shots first
   g.uniform1i(u.uBn, b.length / 4); if (b.length) g.uniform4fv(u.uB, b); const I = (B.imp || []).filter(i => rtime - i.t < 2.6 && rtime >= i.t), iv = [], is = []; for (const i of I) { iv.push(i.x, i.y, i.z, rtime - i.t); is.push(i.pw, i.w); } g.uniform1i(u.uIn, I.length); if (I.length) { g.uniform4fv(u.uI, iv); g.uniform2fv(u.uIs, is); }
@@ -1810,7 +1816,7 @@ function swarm3D(B, pw, blast, fade = 1) {
   if (S.N !== N && mode === 0) mode = 1; S.N = N; if (mode === 1 || mode === 2) step(mode, 0.016); else if (dt > 0) step(mode, dt);
   g.viewport(0, 0, sz, sz); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE); g.uniform1i(u.uDraw, 1); g.uniform1i(u.uMode, blast == null ? 0 : 3); g.bindVertexArray(S.b[0].v); g.drawArrays(g.POINTS, 0, N); g.disable(g.BLEND);
   const G = ctx.globalCompositeOperation;
-  if (blast == null) { const q = anti ? '9,2,20' : '15,6,2', k = ctx.createRadialGradient(0, 0, R * 0.2, 0, 0, R * 1.25); k.addColorStop(0, `rgba(${q},${anti ? 0.88 : 0.74})`); k.addColorStop(0.68, `rgba(${q},${anti ? 0.8 : 0.62})`); k.addColorStop(1, `rgba(${q},0)`); ctx.fillStyle = k; ctx.beginPath(); ctx.arc(0, 0, R * 1.25, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'lighter'; const a = ctx.globalAlpha, c = anti ? '110,60,255' : '255,110,40', w = ctx.createRadialGradient(0, 0, R * 0.55, 0, 0, R * 2.3); for (const [s, v] of [[0, 0], [0.22, 0.10], [0.27, 0.17], [0.4, 0.08], [0.7, 0.02], [1, 0]]) w.addColorStop(s, `rgba(${c},${v * Math.min(1.8, pw)})`); ctx.fillStyle = w; ctx.beginPath(); ctx.arc(0, 0, R * 2.3, 0, TAU); ctx.fill(); }
+  if (blast == null) { const q = anti ? '9,2,20' : '15,6,2', k = ctx.createRadialGradient(0, 0, R * 0.2, 0, 0, R * 1.25); k.addColorStop(0, `rgba(${q},${anti ? 0.88 : 0.74})`); k.addColorStop(0.68, `rgba(${q},${anti ? 0.8 : 0.62})`); k.addColorStop(1, `rgba(${q},0)`); ctx.fillStyle = k; ctx.beginPath(); ctx.arc(0, 0, R * 1.25, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'lighter'; const a = ctx.globalAlpha, sg = clamp((B._sw - 1) / 2, 0, 1), mxc = (A, C, D) => (sg < 0.5 ? A.map((v, i) => lerp(v, C[i], sg * 2)) : C.map((v, i) => lerp(v, D[i], sg * 2 - 1))).map(Math.round).join(','), c = anti ? mxc([110, 60, 255], [185, 50, 245], [40, 110, 255]) : mxc([255, 110, 40], [255, 140, 45], [255, 45, 30]), cc = anti ? mxc([150, 80, 255], [255, 120, 235], [255, 50, 150]) : mxc([255, 140, 60], [255, 190, 100], [130, 190, 255]), w = ctx.createRadialGradient(0, 0, R * 0.55, 0, 0, R * 2.3); for (const [s, v] of [[0, 0], [0.22, 0.10], [0.27, 0.17], [0.4, 0.08], [0.7, 0.02], [1, 0]]) w.addColorStop(s, `rgba(${c},${v * Math.min(1.8, pw)})`); ctx.fillStyle = w; ctx.beginPath(); ctx.arc(0, 0, R * 2.3, 0, TAU); ctx.fill(); if (sg > 0.05) soft(ctx, 0, 0, R * (0.62 + 0.25 * sg) * (1 + 0.05 * Math.sin(t * 3.4)), cc, (anti ? 0.5 : 0.28) * Math.min(1, sg * 2)); }
   ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(S.c, -half, -half, half * 2, half * 2); ctx.globalCompositeOperation = G;
   if (blast == null) { const q = wbGl.c; if (q.width !== 200) q.width = q.height = 200; const x = q.getContext('2d'); x.globalCompositeOperation = 'copy'; x.drawImage(S.c, 0, 0, 200, 200); wbGl.f = rtime; wbGl.h = half; }
   return true;
