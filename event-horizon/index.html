@@ -810,7 +810,7 @@ body:not(.touch) .srow2.to{display:none}
 <script>
 'use strict';
 // Versioning: next version -> next whole number (4.00), sub version -> +0.01 (3.01)
-const VERSION = '4.72';
+const VERSION = '4.73';
 const TAU = Math.PI * 2;
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
@@ -1379,7 +1379,7 @@ function lensGhosts(x, y, R, n) {
 function drawLens() {
   if (!lensOn()) return; const L = lensGL(), g = L.g, u = L.u, amt = O('lens') / 100, world = gmode === 'world' && ow && mode === 'play', list = [];
   const M = ctx.getTransform(), cap = LOW ? 512 : 1024;
-  if (world) { for (const h of owHoles) { if (h.big && ow.wb) continue; const E = h.rh * (h.big ? 1.85 : 2.3) * Math.sqrt(amt), R = Math.min(E * 4, Math.max(E * 1.9, 620)); if (Math.abs(h.x - camX) < W / 2 + R && Math.abs(h.y - camY) < H / 2 + R) list.push({ x: h.x, y: h.y, E, R, h: h.rh, s: h.white ? -0.6 : 1, d: Math.hypot(h.x - camX, h.y - camY) }); } if (ow.wb && !ow.wb.out && ow.wb.k === 'a') { const E = ow.wb.o.R * 1.7 * Math.sqrt(amt); list.push({ x: 0, y: 0, E, R: Math.max(E * 2, 600), h: ow.wb.o.R, s: 1, d: 0 }); } }
+  if (world) { for (const h of owHoles) { if (h.big && ow.wb) continue; const E = h.rh * (h.big ? 1.85 : 2.3) * Math.sqrt(amt), R = Math.min(E * 4, Math.max(E * 1.9, 620)); if (Math.abs(h.x - camX) < W / 2 + R && Math.abs(h.y - camY) < H / 2 + R) list.push({ x: h.x, y: h.y, E, R, h: h.rh, s: h.white ? -0.6 : 1, th: holeTheme(h), d: Math.hypot(h.x - camX, h.y - camY) }); } if (ow.wb && !ow.wb.out && ow.wb.k === 'a') { const E = ow.wb.o.R * 1.7 * Math.sqrt(amt); list.push({ x: 0, y: 0, E, R: Math.max(E * 2, 600), h: ow.wb.o.R, s: 1, d: 0 }); } }
   else { const E = rh * 3.5 * Math.sqrt(amt); list.push({ x: CX, y: CY, E, R: E * 4.2, h: rh, s: 1, d: 0 }); }
   list.sort((a, b) => a.d - b.d); list.length = Math.min(list.length, gfxTier() ? 1 : 3);
   if (bw && bw.r < bw.max) list.push({ x: bw.x, y: bw.y, E: 1, R: Math.min(620, bw.max * 1.15), h: 0, s: 0, wr: bw.r, wa: 26 * U * amt * (1 - bw.r / bw.max) });
@@ -1391,7 +1391,7 @@ function drawLens() {
     if (L.c.width !== n) L.c.width = L.c.height = n; g.viewport(0, 0, n, n);
     const on = Math.min(512, n), obj = !l.wa && l.s > 0 && mode === 'play' && lensGhosts(l.x, l.y, l.R, on);
     g.activeTexture(g.TEXTURE0); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, lnA); if (obj) { g.activeTexture(g.TEXTURE1); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, lnO); }
-    const c3 = s => s.split(',').map(v => v / 255); g.uniform3fv(u.uC, c3(TH.glow[0])); g.uniform3fv(u.uN, c3((TH.neb && TH.neb[0]) || TH.glow[1]));
+    const c3 = s => s.split(',').map(v => v / 255); const LT = l.th || TH; g.uniform3fv(u.uC, c3(LT.glow[0])); g.uniform3fv(u.uN, c3((LT.neb && LT.neb[0]) || LT.glow[1]));
     g.uniform2f(u.uCam, camX, -camY); g.uniform1f(u.uE, l.E); g.uniform1f(u.uR, l.R); g.uniform1f(u.uH, l.h); g.uniform1f(u.uS, l.s); g.uniform1f(u.uTm, rtime % 1000); g.uniform1f(u.uSpin, 0.3); g.uniform1f(u.uWr, l.wr || 0); g.uniform1f(u.uWa, l.wa || 0); g.uniform1f(u.uObj, obj ? 1 : 0); g.uniform1f(u.uPx, Math.max(1, 1.15 * l.R * 2 / n));
     g.disable(g.BLEND); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(L.c, 0, 0, n, n, X, Y, D, D); ctx.restore();
@@ -1458,20 +1458,20 @@ const NBW = [[0.52, 1, 2.6, 1], [0.5, 1.35, 3, 0.75], [0.54, 0.7, 2.2, 0.45], [0
 let nbTick = 0;
 function drawNebula() {
   const N = NB, g = N.g, u = N.u, t = gfxTier(), M = 1.06, every = t ? 3 : 2; // a little larger than the screen so it can slide
-  const w = Math.round(Math.min(t ? 300 : 440, W / 3)), h = Math.max(2, Math.round(w * H / W)), key = TH.name + w + 'x' + h + O('nbv');
+  const w = Math.round(Math.min(t ? 300 : 440, W / 3)), h = Math.max(2, Math.round(w * H / W)), wd = gmode === 'world' && ow, key = (wd ? 'world' : TH.name) + w + 'x' + h + O('nbv');
   const jump = Math.hypot(camX - N.cx, camY - N.cy) > 90 * U;
   if (N.key !== key || !(N.f >= 0) || jump || ++nbTick % every === 0) {
-    N.key = key; N.f = rtime; N.cx = camX; N.cy = camY; const P = 0.5 / H, wb = gmode === 'world' && ow && ow.wb, li = s => s.split(',').map(v => Math.pow(v / 255, 2.2)), cam = [camX * P + sector * 1.7, -camY * P + sector * 0.9], S = (x, y) => [(x - camX) / H * 2, -(y - camY) / H * 2];
+    N.key = key; N.f = rtime; N.cx = camX; N.cy = camY; const P = 0.5 / H, wb = gmode === 'world' && ow && ow.wb, li = s => s.split(',').map(v => Math.pow(v / 255, 2.2)), so = wd ? (ow.seed >>> 0) % 40 : sector, cam = [camX * P + so * 1.7, -camY * P + so * 0.9], S = (x, y) => [(x - camX) / H * 2, -(y - camY) / H * 2];
     if (N.c.width !== w || N.c.height !== h) { N.c.width = w; N.c.height = h; } if (N.w !== w || N.h !== h) { N.w = w; N.h = h; g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, null); g.bindTexture(g.TEXTURE_2D, N.t2); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, w, h, 0, g.RGBA, g.UNSIGNED_BYTE, null); }
     // the nearest hole is the lamp
-    let lx = CX, ly = CY, ls = 1, lc = TH.glow[0]; if (gmode === 'world' && ow) { ls = 0; let bd = 1e18; for (const H_ of owHoles) { const d = (H_.x - camX) ** 2 + (H_.y - camY) ** 2; if (d < bd) { bd = d; lx = H_.x; ly = H_.y; lc = H_.white ? '190,220,255' : TH.glow[0]; } } if (bd < 1e18) ls = clamp(1.6 - Math.sqrt(bd) / (1500 * U), 0, 1); }
+    let lx = CX, ly = CY, ls = 1, lc = TH.glow[0]; if (wd) { const Q = nebLamp(N); lx = Q.x; ly = Q.y; ls = Q.s; lc = Q.c; }
     const l = S(lx, ly), zl = 2; g.uniform4f(u.uL, cam[0] + l[0] * 0.9 * zl, cam[1] + l[1] * 0.9 * zl, zl, ls * (1 + bhPulse * 0.6));
-    g.uniform3fv(u.uLC, li(lc)); [0, 1, 2].forEach(i => { const c = li(wb && ow.wb.k === 'm' ? ['255,176,78', '255,214,140', '214,120,46'][i] : TH.neb[i]), m = Math.max(...c, 0.02), f = Math.pow(0.5 / m, 0.45); g.uniform3fv(u['uC' + i], c.map(v => v * f)); }); // dark palettes are lifted, bright ones held back
-    const si = SECTORS.findIndex(s => s.neb === TH.neb), K = NBW[si] || (wb ? [0.5, 1, 2.6, 0.8] : NBW[0]); g.uniform4fv(u.uK, K); g.uniform1f(u.uStorm, si === 7 ? 1 : 0);
+    const NS_ = nebSpec(TH); g.uniform3fv(u.uLC, li(lc)); [0, 1, 2].forEach(i => { const c = li(NS_.gas[i]), m = Math.max(...c, 0.02), f = Math.pow(0.5 / m, 0.45); g.uniform3fv(u['uC' + i], c.map(v => v * f)); }); // dark palettes are lifted, bright ones held back
+    g.uniform4fv(u.uK, NS_.K); g.uniform1f(u.uStorm, NS_.storm);
     const pts = []; if (O('dyn') > 0) for (const e of dynX) { const f = 1 - (rtime - e.t0) / e.life; if (f > 0 && f <= 1) pts.push([e.x, e.y, Math.min(0.5, e.r / H * 1.1), e.col, e.i * f * f * 0.3]); } if (boss && boss.t0 != null) pts.push([boss.x, boss.y, boss.R * 3 / H, TH.boss, 0.7]); pts.sort((a, b) => b[4] * b[2] - a[4] * a[2]); { const sm = pts.slice(0, 4).reduce((s, q) => s + q[4], 0); if (sm > 0.6) for (const q of pts) q[4] *= 0.6 / sm; } /* one shared budget, however many blasts there are */
     const pv = [], pc = []; for (let i = 0; i < 4; i++) { const q = pts[i]; if (!q) { pv.push(0, 0, 0); pc.push(0, 0, 0); continue; } pv.push(...S(q[0], q[1]), q[2]); li(q[3]).forEach(v => pc.push(v * q[4])); } g.uniform3fv(u['uP[0]'], pv); g.uniform3fv(u['uPC[0]'], pc);
     if (bw) { const b = S(bw.x, bw.y); g.uniform4f(u.uBw, b[0], b[1], Math.max(0.02, bw.r / H * 2), 1 - Math.min(1, bw.r / bw.max)); } else g.uniform4f(u.uBw, 0, 0, 1, 0);
-    g.uniform2fv(u.uCam, cam); g.uniform2f(u.uAsp, W / H * M, M); g.uniform1f(u.uT, rtime % 3000); g.uniform1f(u.uSteps, t ? 18 : 28); g.uniform1f(u.uAmt, O('nbv') / 100 * (wb && ow.wb.k === 'm' ? 1.5 : 0.76));
+    g.uniform2fv(u.uCam, cam); g.uniform2f(u.uAsp, W / H * M, M); g.uniform1f(u.uT, rtime % 3000); g.uniform1f(u.uSteps, t ? 18 : 28); g.uniform1f(u.uAmt, O('nbv') / 100 * NS_.amt);
     g.viewport(0, 0, w, h); g.bindFramebuffer(g.FRAMEBUFFER, N.fb); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, null); g.uniform1i(u.uMode, 1); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
     g.bindFramebuffer(g.FRAMEBUFFER, null); g.bindTexture(g.TEXTURE_2D, N.t2); g.uniform1i(u.uMode, 2); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
   }
@@ -1684,6 +1684,43 @@ function foeShot(c, b, x, y, r, col, vx, vy, mine, t) {
     c.save(); c.translate(x, y); c.rotate(t * 0.5 + x * 0.01); c.drawImage(m, -m.half, -m.half, m.half * 2, m.half * 2); c.restore(); const p = Math.pow(0.5 + 0.5 * Math.sin(t * 8 + x), 3); c.globalCompositeOperation = 'lighter'; soft(c, x, y, r * (1.4 + 1.9 * p), '255,55,45', 0.3 + 0.65 * p); soft(c, x, y, r * 0.6, '255,205,185', 0.4 + 0.6 * p); c.globalCompositeOperation = G0; return; }
   const q = q16(col), s = stamp('foe' + q + r.toFixed(1), r * 2.5 + 1, X => { X.globalCompositeOperation = 'lighter'; soft(X, 0, 0, r * 2.5, q, 0.42); X.globalCompositeOperation = 'source-over'; const g = X.createRadialGradient(0, 0, 0, 0, 0, r * 1.06), dk = q.split(',').map(v => v * 0.62 | 0).join(','); g.addColorStop(0, `rgb(${paler(q, 0.92)})`); g.addColorStop(0.3, `rgb(${paler(q, 0.62)})`); g.addColorStop(0.62, `rgb(${q})`); g.addColorStop(0.9, `rgb(${dk})`); g.addColorStop(1, `rgba(${dk},0)`); X.fillStyle = g; X.beginPath(); X.arc(0, 0, r * 1.06, 0, TAU); X.fill(); });
   const sp = Math.hypot(vx, vy); c.globalCompositeOperation = 'lighter'; if (sp > 20) wakeOf(c, { x, y }, vx / sp, vy / sp, r * clamp(sp / (38 * U), 3, 7.5), r * 1.15, q, 0.5); c.globalCompositeOperation = 'source-over'; c.drawImage(s, x - s.half, y - s.half, s.half * 2, s.half * 2); c.globalCompositeOperation = G0;
+}
+// ================= ZONES THAT BLEND (V4.73) =================
+// in the open world the theme is not switched, it is mixed: every colour, and the shape of the gas itself, comes from the
+// four map cells around the camera, weighted by distance. A little inertia on top covers teleports, respawns and bosses.
+const zHex = c => c[0] === '#' ? hexRgb(c) : c, GAS_M = ['255,176,78', '255,214,140', '214,120,46'];
+function nebSpec(T) { if (T.gas) return T; const i = SECTORS.findIndex(s => s.neb === T.neb), m = T === WBTH.m; return { gas: m ? GAS_M : T.neb.slice(0, 3), K: NBW[i] || [0.5, 1, 2.6, 0.8], storm: i === 7 ? 1 : 0, amt: m ? 1.5 : 0.76 }; }
+const zVec = new Map();
+function themeVec(T) { // a theme as one row of numbers; colours are squared so mixes stay bright instead of muddy
+  let V = zVec.get(T); if (V) return V; const N = nebSpec(T); V = []; for (const c of [...T.neb, ...T.disk, ...T.glow, T.ring, T.danger, T.rim, T.boss, T === WBTH.m ? '#2c2415' : T.base, ...N.gas]) V.push(...zHex(c).split(',').map(v => v * v)); V.push(...N.K, N.storm, N.amt); zVec.set(T, V); return V;
+}
+const cellTheme = (cx, cy) => SECTORS[BIOMES[owBiomeAt(cx, cy)].th];
+const zoneTheme = () => ow.wb ? WBTH[ow.wb.k] : SECTORS[BIOMES[Math.max(0, ow.biome)].th]; // the zone you are officially in
+const holeTheme = h => { if (!(gmode === 'world' && ow) || h.x == null) return TH; return h.th || (h.th = cellTheme(Math.round(h.x / ow.CH), Math.round(h.y / ow.CH))); }; // a hole always wears the colours of the zone it sits in
+let zLast = 0;
+function owTheme() {
+  const dt = clamp(rtime - zLast, 0, 0.1); zLast = rtime; let W_;
+  if (ow.wb) W_ = themeVec(WBTH[ow.wb.k]); else {
+    const fx = camX / ow.CH, fy = camY / ow.CH, x = Math.floor(fx), y = Math.floor(fy), sx = smooth01(0.08, 0.92, fx - x), sy = smooth01(0.08, 0.92, fy - y); W_ = null;
+    for (const [a, b, w] of [[x, y, (1 - sx) * (1 - sy)], [x + 1, y, sx * (1 - sy)], [x, y + 1, (1 - sx) * sy], [x + 1, y + 1, sx * sy]]) { const V = themeVec(cellTheme(a, b)); if (!W_) W_ = new Float64Array(V.length); for (let i = 0; i < V.length; i++) W_[i] += V[i] * w; }
+  }
+  if (!ow.V) { ow.V = Float64Array.from(W_); ow.TH = {}; } else { const k = 1 - Math.exp(-dt * (ow.wb ? 1.6 : 2.4)); for (let i = 0; i < W_.length; i++) ow.V[i] += (W_[i] - ow.V[i]) * k; }
+  const T = ow.TH, Z = zoneTheme(), V = ow.V; let p = 0; const c = () => { const s = Math.round(Math.sqrt(V[p])) + ',' + Math.round(Math.sqrt(V[p + 1])) + ',' + Math.round(Math.sqrt(V[p + 2])); p += 3; return s; }, L = n => Array.from({ length: n }, c);
+  if (ow.zT !== Z) { ow.zT = Z; Object.assign(T, Z); } T.neb = L(5); T.disk = L(4); T.glow = L(2); T.ring = c(); T.danger = c(); T.rim = c(); T.boss = c(); T.base = 'rgb(' + c() + ')'; T.gas = L(3); T.K = [V[p], V[p + 1], V[p + 2], 0.85]; /* one stretch everywhere: blending it would drag the clouds sideways */ T.storm = V[p + 4]; T.amt = V[p + 5]; TH = T;
+}
+// the hole that lights the gas. It fades out before another one takes over, so the clouds never jump
+function nebLamp(N) {
+  const L = N.lp || (N.lp = { x: 0, y: 0, s: 0, c: TH.glow[0] }), dt = clamp(rtime - (N.lt || 0), 0, 0.15); N.lt = rtime; let b = null, d1 = 1e9, d2 = 1e9;
+  for (const h of owHoles) { if (h.big && ow.wb) continue; const d = Math.hypot(h.x - camX, h.y - camY); if (d < d1) { d2 = d1; d1 = d; b = h; } else if (d < d2) d2 = d; }
+  const same = b && b.x === L.x && b.y === L.y, want = b ? clamp(1.6 - d1 / (1500 * U), 0, 1) * smooth01(0, 0.3, 1 - d1 / d2) : 0;
+  if (!same && L.s < 0.02 && b) { L.x = b.x; L.y = b.y; L.s = 0; L.c = b.white ? '190,220,255' : holeTheme(b).glow[0]; }
+  const to = same ? want : 0; L.s += clamp(to - L.s, -dt * 1.5, dt * 0.8); return L;
+}
+// flat backdrop (Fast quality): same clouds in the same places, the old colours fade into the new ones
+let nebFor = '', nebOld = null, nebT0 = -9;
+function nebFlat() {
+  if (gmode === 'world' && ow && (mode === 'play' || mode === 'clear')) { const Z = zoneTheme(); if (nebFor !== Z.name) { nebOld = nebOld || document.createElement('canvas'); nebOld.width = neb.width; nebOld.height = neb.height; nebOld.getContext('2d').drawImage(neb, 0, 0); buildNebula(Z); nebT0 = rtime; } }
+  ctx.drawImage(neb, -20 + nebOX, -20 + nebOY); const f = (rtime - nebT0) / 2.5; if (nebOld && f >= 0 && f < 1 && nebOld.width === neb.width) { ctx.globalAlpha = 1 - f * f * (3 - 2 * f); ctx.drawImage(nebOld, -20 + nebOX, -20 + nebOY); ctx.globalAlpha = 1; }
 }
 // ================= 3D DRONES AND BOSSES (V4.68) =================
 // every machine is a list of parts. A part is a mesh made once from the kit below, plus a function that says where it
@@ -2175,12 +2212,13 @@ function resize() {
   vigGrad.addColorStop(0, 'rgba(0,0,0,0)'); vigGrad.addColorStop(1, 'rgba(0,0,0,0.6)');
   buildNebula(); buildStars();
 }
-function buildNebula() {
+function buildNebula(T = TH) {
+  nebFor = T.name; const R_ = rng(0.37), rand = (a, b) => a + (b - a) * R_(); // always the same layout, only the colours differ
   neb.width = W + 40; neb.height = H + 40;
   const n = neb.getContext('2d');
-  n.fillStyle = TH.base; n.fillRect(0, 0, neb.width, neb.height);
+  n.fillStyle = T.base; n.fillRect(0, 0, neb.width, neb.height);
   n.globalCompositeOperation = 'lighter';
-  const cols = TH.neb;
+  const cols = T.neb;
   for (let i = 0; i < 18; i++) {
     const x = rand(0, neb.width), y = rand(0, neb.height), r = rand(160, 520) * U, c = cols[i % cols.length];
     const g = n.createRadialGradient(x, y, 0, x, y, r);
@@ -2690,14 +2728,14 @@ const onScr = (x, y, m) => Math.abs(x - camX) < W / 2 + m && Math.abs(y - camY) 
 // ---- the drifting field behind the arena: three parallax layers, endless, nothing stored. Each grid cell's rocks are
 // worked out from its coordinates alone, and all of them are drawn from one small atlas.
 const FLD = [{ p: 0.1, cs: 84, R: 4, dim: 0.8, dr: 3 }, { p: 0.22, cs: 150, R: 7, dim: 0.76, dr: 6 }, { p: 0.38, cs: 290, R: 11.5, dim: 0.74, dr: 10 }];
-let fldAtlas = null, fldKey = '', fldN = 0;
+let fldAtlas = null, fldKey = '', fldN = 0, fldOld = null, fldT0 = -9, fldVis = 1, fldVT = 0;
 function fldNoise(x, y, s) {
   const xi = Math.floor(x), yi = Math.floor(y), e = t => t * t * (3 - 2 * t), fx = e(x - xi), fy = e(y - yi);
   return lerp(lerp(hash2(xi, yi, s), hash2(xi + 1, yi, s), fx), lerp(hash2(xi, yi + 1, s), hash2(xi + 1, yi + 1, s), fx), fy);
 }
 function fldBuild() {
   const world = gmode === 'world' && ow, bio = world && BIOMES[ow.biome], v = world ? (ow.wb || !bio ? '' : bio.v || '') : AVAR[Math.min(sector, NS) - 1] || '';
-  const tc = TH.rock || '#6a6078', key = [v, tc, TH.base, U.toFixed(3), DPR, pbrOn()].join('|');
+  const ZT = world ? zoneTheme() : TH, tc = ZT.rock || '#6a6078', key = [v, tc, ZT.base, U.toFixed(3), DPR, pbrOn()].join('|');
   if (key === fldKey) return;
   // light the needed meshes a little per frame and keep showing the old field until they are all ready
   if (pbrOn()) for (let i = 0; i < MESH_N; i++) { const m = getMesh(i < 5 ? '' : v, 2, i, tc); if (!m.spr || m.spr.d !== DPR) astSprite(m); if (!pbrBake(m, 2)) return; }
@@ -2711,14 +2749,16 @@ function fldBuild() {
     g.setTransform(d, 0, 0, d, (i + 0.5) * C * d, (l + 0.5) * C * d); if (pb) { pbrBake(m, 2, true); const p = m.pb; g.drawImage(p.cv, 2 * p.S, 0, p.S, p.S, -h, -h, h * 2, h * 2); } else g.drawImage(m.spr.c, -h, -h, h * 2, h * 2);
   }
   // push each layer back into the haze of the sector so it never reads as something you can hit
-  g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = TH.base;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = ZT.base;
   for (let l = 0; l < 3; l++) { g.globalAlpha = FLD[l].dim; g.fillRect(0, l * C * d, c.width, C * d); g.globalAlpha = 0.45; g.fillRect(5 * C * d, l * C * d, c.width, C * d); }
-  c.C = C; fldAtlas = c;
+  c.C = C; fldOld = world && fldAtlas && fldAtlas.C === C ? fldAtlas : null; fldT0 = rtime; fldAtlas = c;
 }
 function drawField() {
   fldN = 0;
-  const amt = O('bgd') / 100 * [1, 0.8, 0.55, 0.3][gfxTier()]; if (amt <= 0 || mode === 'warp' || (gmode === 'world' && ow && ow.wb)) return;
-  fldBuild(); if (!fldAtlas) return;
+  const amt = O('bgd') / 100 * [1, 0.8, 0.55, 0.3][gfxTier()]; if (amt <= 0 || mode === 'warp') return;
+  { const w = gmode === 'world' && ow, dt = clamp(rtime - fldVT, 0, 0.1); fldVT = rtime; fldVis = w ? clamp(fldVis + (ow.wb ? -dt : dt) * 0.6, 0, 1) : 1; if (fldVis <= 0) return; }
+  if (!(gmode === 'world' && ow && ow.wb)) fldBuild(); if (!fldAtlas) return;
+  const mx = fldOld ? clamp((rtime - fldT0) / 2.5, 0, 1) : 1; if (mx >= 1) fldOld = null;
   const A = fldAtlas, C = A.C, Cd = C * DPR, B = ctx.getTransform(), tE = lensE, k4 = lensOn() ? 0 : 4 * tE * tE, sd = gmode === 'world' && ow ? ow.seed | 0 : sector * 97;
   for (let l = 0; l < 3; l++) {
     const L = FLD[l], cs = L.cs * U, ox = camX * L.p + rtime * L.dr * U, oy = camY * L.p + rtime * L.dr * 0.35 * U;
@@ -2733,11 +2773,11 @@ function drawField() {
         if (r < tE * 12) { const f = (1 + Math.sqrt(1 + k4 / (r * r))) / 2; x = lensX + rx * f; y = lensY + ry * f; }
         const q = hash2(cx, cy, id + 3), k = 0.55 + 0.75 * q * q, an = q * 50 + rtime * (hash2(cx, cy, id + 4) - 0.5) * 0.5, c = Math.cos(an) * k, s = Math.sin(an) * k, i = hash2(cx, cy, id + 5) * MESH_N | 0;
         ctx.setTransform(B.a * c, B.d * s, -B.a * s, B.d * c, B.e + B.a * x, B.f + B.d * y);
-        ctx.drawImage(A, i * Cd, l * Cd, Cd, Cd, -C / 2, -C / 2, C, C); fldN++;
+        ctx.globalAlpha = fldVis * mx; ctx.drawImage(A, i * Cd, l * Cd, Cd, Cd, -C / 2, -C / 2, C, C); if (fldOld) { ctx.globalAlpha = fldVis * (1 - mx); ctx.drawImage(fldOld, i * Cd, l * Cd, Cd, Cd, -C / 2, -C / 2, C, C); } fldN++;
       }
     }
   }
-  ctx.setTransform(B);
+  ctx.setTransform(B); ctx.globalAlpha = 1;
 }
 function setVar(o, v) {
   o.v = v; shapeAst(o); o.hp *= varHp(v);
@@ -3184,9 +3224,9 @@ function swallow(o, amt) {
   if (gmode !== 'world') bhMass = Math.min(2.6 + (TH.mods.mass || 1) - 1, bhMass + amt); swallowed++;
   for (let k = 0; k < 16; k++) {
     const hx = gmode === 'world' && gHole ? gHole.x : CX, hy = gmode === 'world' && gHole ? gHole.y : CY, a = Math.atan2(o.y - hy, o.x - hx) + Math.PI / 2;
-    part(o.x + rand(-8, 8) * U, o.y + rand(-8, 8) * U, Math.cos(a) * rand(60, 160) * U, Math.sin(a) * rand(60, 160) * U, 1.5, TH.glow[0], 2.2 * Math.max(1, U), 1, 1);
+    part(o.x + rand(-8, 8) * U, o.y + rand(-8, 8) * U, Math.cos(a) * rand(60, 160) * U, Math.sin(a) * rand(60, 160) * U, 1.5, (gmode === 'world' && gHole ? holeTheme(gHole) : TH).glow[0], 2.2 * Math.max(1, U), 1, 1);
   }
-  if (gmode === 'world') { if (gHole) ring(gHole.x, gHole.y, gHole.rh / U * 3, TH.glow[1], 0.6, 2); } else ring(CX, CY, rh / U * 3, TH.glow[1], 0.6, 2);
+  if (gmode === 'world') { if (gHole) ring(gHole.x, gHole.y, gHole.rh / U * 3, holeTheme(gHole).glow[1], 0.6, 2); } else ring(CX, CY, rh / U * 3, TH.glow[1], 0.6, 2);
   bhPulse = 1;
   sfx.feed();
   holeSpit(o);
@@ -5230,7 +5270,7 @@ function owChunkGen(cx, cy) {
   const key = cx + ',' + cy, CH = ow.CH, bi = owBiomeAt(cx, cy), B = BIOMES[bi], dg = owDanger(cx, cy), R = rng(hash2(cx, cy, 31 + ow.seed)), P = ow.all.get(key);
   const ch = { key, cx, cy, holes: P.holes, orbs: P.orbs };
   const nr = Math.round((B.rocks[0] + Math.floor(R() * (B.rocks[1] - B.rocks[0] + 1))) * 0.5 * (ow.wb ? 0.4 : 1));
-  sector = Math.min(NS, 1 + dg);
+  sector = Math.min(NS, 1 + dg); const keepT = TH; TH = ow.wb ? WBTH[ow.wb.k] : cellTheme(cx, cy);
   for (let i = 0; i < nr; i++) {
     const x = (cx - 0.5 + R()) * CH, y = (cy - 0.5 + R()) * CH, sz = 1 + Math.floor(R() * 3), vx = (R() - 0.5) * 60 * U, vy = (R() - 0.5) * 60 * U, vr = R();
     if ((ship && Math.hypot(x - ship.x, y - ship.y) < 300 * U) || Math.hypot(x, y) > ow.R - 80 * U) continue;
@@ -5239,6 +5279,7 @@ function owChunkGen(cx, cy) {
     const a = mkAst(x, y, vx, vy, sz); instSeed = 0;
     a.v = ''; if (B.v && vr < 0.55) { setVar(a, B.v); a.max = a.hp; } a.ck = key; asts.push(a);
   }
+  TH = keepT;
   if (R() < 0.3) { const x = (cx - 0.5 + R()) * CH, y = (cy - 0.5 + R()) * CH; for (let k = 0; k < 6; k++) dust.push({ x: x + (R() - 0.5) * 80 * U, y: y + (R() - 0.5) * 80 * U, vx: 0, vy: 0, v: B.v === 'gold' ? 2 : 1, life: 60, rot: R() * 6 }); }
   return ch;
 }
@@ -5249,7 +5290,7 @@ function owUpdateChunks(force) {
   // the host simulates enemies near every pilot, so it needs their holes loaded too
   if (mp && mp.host) for (const k in mp.peers) { const p = mp.peers[k]; if (p.alive) cs.push([Math.round(p.x / CH), Math.round(p.y / CH)]); }
   const sig = cs.map(c => c.join(',')).join('|');
-  if (!force && sig === ow.sig) return;
+  if (!force && sig === ow.sig) { owZone(me, false); return; }
   ow.sig = sig; ow.cx = cx; ow.cy = cy;
   owGen = true;
   for (const [ax, ay] of cs) for (let x = ax - 2; x <= ax + 2; x++) for (let y = ay - 2; y <= ay + 2; y++) {
@@ -5260,11 +5301,12 @@ function owUpdateChunks(force) {
   for (const [k, ch] of ow.chunks) if (!cs.some(([ax, ay]) => Math.abs(ch.cx - ax) <= 3 && Math.abs(ch.cy - ay) <= 3)) { ow.chunks.delete(k); asts = asts.filter(a => a.ck !== k); }
   owHoles.length = 0; owOrbs.length = 0;
   for (const ch of ow.chunks.values()) { for (const h of ch.holes) owHoles.push(h); for (const o of ch.orbs) owOrbs.push(o); }
-  const bi = owBiomeAt(cx, cy);
-  if (bi !== ow.biome) {
-    const first = ow.biome < 0; ow.biome = bi; TH = ow.wb ? WBTH[ow.wb.k] : SECTORS[BIOMES[bi].th]; buildNebula(); buildStars(); ow.mm = null;
-    if (!first) { const dg = owDanger(cx, cy); announce(BIOMES[bi].n, { kick: 'Entering', sub: dg ? 'Danger level ' + dg : 'Safe zone', col: TH.danger, dur: 2.2 }); }
-  }
+  owZone(me, force);
+}
+function owZone(me, force) {
+  const fx = me.x / ow.CH, fy = me.y / ow.CH, cx = Math.round(fx), cy = Math.round(fy), bi = owBiomeAt(cx, cy); if (bi === ow.biome || (!force && ow.biome >= 0 && Math.max(Math.abs(fx - cx), Math.abs(fy - cy)) > 0.42)) return;
+  const first = ow.biome < 0; ow.biome = bi; ow.mm = null; if (first) { TH = zoneTheme(); return; }
+  const dg = owDanger(cx, cy); announce(BIOMES[bi].n, { kick: 'Entering', sub: dg ? 'Danger level ' + dg : 'Safe zone', col: SECTORS[BIOMES[bi].th].danger, dur: 2.2 });
 }
 let gHole = null;
 function worldGravity(o, k, dt) {
@@ -5566,7 +5608,7 @@ function owWbBegin(k, rem, hp, max, el) {
   ow.wb = { k, col, name: WBN[k], t0: now - el, end: now + rem, stage: 1, inv: 0, n1: -1, n2: -1, n3: -1, sT: 2, o: { x: 0, y: 0, R: 150 * U, hp: Math.min(hp, max), max, wb: true, dead: false, hit: 0 } };
   const B = ow.wb, st = B.o.hp / max; B.stage = st > 0.66 ? 1 : st > 0.33 ? 2 : 3;
   if (!mp || mp.host) drones = [];
-  ebullets = []; TH = WBTH[k]; buildNebula(); buildStars(); owWbRegen();
+  ebullets = []; owWbRegen();
   if (ship) ship.inv = Math.max(ship.inv, 2);
   announce(B.name, { big: true, kick: 'World boss', sub: 'PvP is off - everyone has ' + mmss(rem / 1000) + ' to destroy it in the centre', col, dur: 5, now: true });
   (k === 'm' ? [262, 330, 392, 523] : [196, 185, 147, 98]).forEach((f, i) => setTimeout(() => tone(f, 0.7, k === 'm' ? 'triangle' : 'sawtooth', 0.07, f * (k === 'm' ? 1.5 : 0.5)), i * 220));
@@ -5592,11 +5634,11 @@ function owWbEnd(dead) {
 }
 function owWbFinish() {
   const B = ow.wb; ow.wb = null;
-  TH = SECTORS[BIOMES[Math.max(0, ow.biome)].th]; buildNebula(); buildStars(); owWbRegen();
+  owWbRegen();
   ow.holeIn = performance.now();
   // anyone hanging around the middle gets eased out of the way of the returning black hole
   if (ship) { const d = Math.hypot(ship.x, ship.y) || 1; if (d < 900 * U) { ship.vx += ship.x / d * 650 * U; ship.vy += ship.y / d * 650 * U; ship.inv = Math.max(ship.inv, 3); } }
-  if (B && B.out.dead) announce('The galaxy is back', { kick: 'World boss', sub: 'The black hole has reformed', col: TH.ring, dur: 2.6 });
+  if (B && B.out.dead) announce('The galaxy is back', { kick: 'World boss', sub: 'The black hole has reformed', col: SECTORS[0].ring, dur: 2.6 });
 }
 // runs every frame while the outro plays (instead of the boss's attacks)
 function owWbOutro(B, now) {
@@ -6097,7 +6139,7 @@ function drawHoles() {
     const rf = h.big && ow.holeIn ? (performance.now() - ow.holeIn) / 2500 : 1, ref = rf < 1;
     if (ref) {
       const sc = Math.max(0.02, easeOutBack(clamp(rf, 0, 1))); ctx.save(); ctx.translate(h.x, h.y); ctx.scale(sc, sc); ctx.translate(-h.x, -h.y);
-      if (Math.random() < 0.9) { const a = rand(0, TAU), d = rand(500, 800) * U; part(h.x + Math.cos(a) * d, h.y + Math.sin(a) * d, -Math.cos(a) * d * 1.5, -Math.sin(a) * d * 1.5, 0.6, Math.random() < 0.5 ? TH.ring : TH.glow[0], 2.6 * Math.max(1, U), 0, 1); }
+      if (Math.random() < 0.9) { const a = rand(0, TAU), d = rand(500, 800) * U; part(h.x + Math.cos(a) * d, h.y + Math.sin(a) * d, -Math.cos(a) * d * 1.5, -Math.sin(a) * d * 1.5, 0.6, Math.random() < 0.5 ? holeTheme(h).ring : holeTheme(h).glow[0], 2.6 * Math.max(1, U), 0, 1); }
     }
     if (h.born && performance.now() - h.born < 3000) { const f = (performance.now() - h.born) / 3000; ctx.save(); ctx.globalAlpha = f; }
     if (h.white) {
@@ -6108,14 +6150,15 @@ function drawHoles() {
       ctx.restore(); ctx.globalAlpha = 1;
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(h.x, h.y, R * 0.9, 0, TAU); ctx.fill();
     } else {
-      const g = ctx.createRadialGradient(h.x, h.y, R, h.x, h.y, R * 4); g.addColorStop(0, `rgba(${TH.glow[0]},0.55)`); g.addColorStop(0.4, `rgba(${TH.glow[1]},0.18)`); g.addColorStop(1, `rgba(${TH.glow[1]},0)`);
+      const HT = holeTheme(h);
+      const g = ctx.createRadialGradient(h.x, h.y, R, h.x, h.y, R * 4); g.addColorStop(0, `rgba(${HT.glow[0]},0.55)`); g.addColorStop(0.4, `rgba(${HT.glow[1]},0.18)`); g.addColorStop(1, `rgba(${HT.glow[1]},0)`);
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(h.x, h.y, R * 4, 0, TAU); ctx.fill();
       ctx.save(); ctx.translate(h.x, h.y); ctx.scale(1, 0.3); ctx.rotate(t * 0.4);
-      ctx.strokeStyle = `rgba(${TH.disk[1]},0.55)`; ctx.lineWidth = R * 0.5; ctx.beginPath(); ctx.arc(0, 0, R * 2.1, 0, TAU); ctx.stroke();
-      ctx.strokeStyle = `rgba(${TH.disk[0]},0.8)`; ctx.lineWidth = R * 0.18; ctx.beginPath(); ctx.arc(0, 0, R * 1.7, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = `rgba(${HT.disk[1]},0.55)`; ctx.lineWidth = R * 0.5; ctx.beginPath(); ctx.arc(0, 0, R * 2.1, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = `rgba(${HT.disk[0]},0.8)`; ctx.lineWidth = R * 0.18; ctx.beginPath(); ctx.arc(0, 0, R * 1.7, 0, TAU); ctx.stroke();
       ctx.restore();
       ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(h.x, h.y, R, 0, TAU); ctx.fill();
-      ctx.strokeStyle = `rgba(${TH.ring},0.9)`; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(h.x, h.y, R * 1.05, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = `rgba(${HT.ring},0.9)`; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(h.x, h.y, R * 1.05, 0, TAU); ctx.stroke();
     }
     if (h.born && performance.now() - h.born < 3000) ctx.restore();
     if (ref) ctx.restore();
@@ -7152,7 +7195,7 @@ function update(dt, rdt) {
       const L = BPX[bst], pc = bst === 'rainbow' ? rainbow(rand(0, 360)) : bst === 'aorb' || dyn(BS().col) ? rgbOf(BS().col, rand(0, 200)) : L[Math.random() * L.length | 0];
       part(b.x, b.y, rand(-30, 30) * U - b.vx * 0.05, rand(-30, 30) * U - b.vy * 0.05, rand(0.2, bst === 'cloud' ? 0.8 : 0.45), pc, (bst === 'cloud' ? rand(5, 8) : 1.8) * Math.max(1, U), 0.1, 0.93);
     }
-    if (r < rh) { bullets.splice(i, 1); burst(b.x, b.y, 3, TH.glow[0], 40, 0.3, 2); continue; }
+    if (r < rh) { bullets.splice(i, 1); burst(b.x, b.y, 3, (gmode === 'world' && gHole ? holeTheme(gHole) : TH).glow[0], 40, 0.3, 2); continue; }
     if (b.life <= 0 || outOfWorld(b, 40)) { bullets.splice(i, 1); continue; }
     for (const o of TG) {
       if (o.dead || (b.hits && b.hits.includes(o))) continue;
@@ -8277,9 +8320,9 @@ function volFogTex() {
 function volLights() {
   const L = [], world = gmode === 'world' && ow, wb = world && ow.wb, mx = gfxTier() ? 1 : 2;
   if (wb && !wb.out) L.push(wb.k === 'm' ? { x: 0, y: 0, r: wb.o.R, R: wb.o.R * 6, c: '255,190,110', a: 0.3 } : { x: 0, y: 0, r: wb.o.R, R: wb.o.R * 7, c: '165,70,255', a: 0.95, disc: 1 });
-  if (world) { for (const h of owHoles) { if (h.big && wb) continue; const R = 260 * U + h.rh * 6.5; if (Math.abs(h.x - camX) < W / 2 + R * 0.8 && Math.abs(h.y - camY) < H / 2 + R * 0.8) L.push({ x: h.x, y: h.y, r: h.rh, R, c: h.white ? '190,220,255' : TH.glow[0], a: h.white ? 1 : 0.8, disc: !h.white, d: Math.hypot(h.x - camX, h.y - camY) }); } }
+  if (world) { for (const h of owHoles) { if (h.big && wb) continue; const R = 260 * U + h.rh * 6.5; if (Math.abs(h.x - camX) < W / 2 + R * 0.8 && Math.abs(h.y - camY) < H / 2 + R * 0.8) L.push({ x: h.x, y: h.y, r: h.rh, R, c: h.white ? '190,220,255' : holeTheme(h).glow[0], a: h.white ? 1 : 0.8, disc: !h.white, d: Math.hypot(h.x - camX, h.y - camY) }); } }
   else L.push({ x: CX, y: CY, r: rh, R: 330 * U + rh * 7, c: TH.glow[0], a: 0.85 + bhPulse * 0.5, disc: 1, d: 0 });
-  L.sort((a, b) => (a.d || 0) - (b.d || 0));
+  L.sort((a, b) => (a.d || 0) - (b.d || 0)); if (L.length > mx) { const n = L[mx].d || 0; for (let i = 0; i < mx; i++) if (L[i].d) L[i].a *= clamp((n - L[i].d) / (180 * U), 0, 1); }
   if (bw) L.unshift({ x: bw.x, y: bw.y, r: 10 * U, R: Math.max(60, bw.r * 1.5), c: '190,120,255', a: 1.1 * Math.max(0, 1 - bw.r / bw.max), burst: 1 }); // an E-bomb lights up the dust around it
   return L.slice(0, mx);
 }
@@ -8386,7 +8429,7 @@ function drawEmissive(g, q) {
   const orb = (x, y, r, col, a) => { const c = stamp('em' + col, 16, X => { const G = X.createRadialGradient(0, 0, 0, 0, 0, 16); G.addColorStop(0, `rgba(${col},1)`); G.addColorStop(0.35, `rgba(${col},.55)`); G.addColorStop(1, `rgba(${col},0)`); X.fillStyle = G; X.fillRect(-16, -16, 32, 32); }); g.globalAlpha = a > 1 ? 1 : a; g.drawImage(c, x - r, y - r, r * 2, r * 2); };
   // holes: a hot photon ring that swells when it swallows something
   const hole = (x, y, r, col, a) => { if (!onScr(x, y, r * 2)) return; g.globalAlpha = a; g.strokeStyle = `rgb(${col})`; g.lineWidth = Math.max(3, r * 0.13); g.beginPath(); g.arc(x, y, r * 1.05, 0, TAU); g.stroke(); };
-  if (world) { for (const h of owHoles) if (!(h.big && wb)) hole(h.x, h.y, h.rh, h.white ? '215,235,255' : TH.glow[0], h.white ? 0.7 : 0.45); if (wb && !wb.out) hole(0, 0, wb.o.R, wb.k === 'm' ? '255,225,150' : '185,95,255', wb.k === 'm' ? 0.12 : 0.22); }
+  if (world) { for (const h of owHoles) if (!(h.big && wb)) hole(h.x, h.y, h.rh, h.white ? '215,235,255' : holeTheme(h).glow[0], h.white ? 0.7 : 0.45); if (wb && !wb.out) hole(0, 0, wb.o.R, wb.k === 'm' ? '255,225,150' : '185,95,255', wb.k === 'm' ? 0.12 : 0.22); }
   else hole(CX, CY, rh, TH.glow[0], Math.min(1, 0.5 + bhPulse * 0.5));
   // anamorphic streaks: strong lights smear sideways the way they do through a cinema lens
   const LK = lookOf();
@@ -8683,11 +8726,12 @@ function syncButtons() {
 
 // ================= DRAW: frame =================
 function draw() {
+  if (gmode === 'world' && ow && (mode === 'play' || mode === 'clear')) owTheme();
   const wi = mode === 'warp' ? Math.sin(Math.PI * clamp(warpT / 1.8, 0, 1)) : 0;
   ctx.save();
   const shk = shake * O('shk') / 100;
   if (shk > 0) ctx.translate(shk * 0.5 * (Math.sin(rtime * 61.3) + 0.5 * Math.sin(rtime * 23.7)) / 1.5, shk * 0.5 * (Math.cos(rtime * 57.1) + 0.5 * Math.cos(rtime * 19.3)) / 1.5);
-  const nv = nebOn(); if (nv) { ctx.fillStyle = TH.base === '#332b1a' ? '#2c2415' : TH.base; ctx.fillRect(-40, -40, W + 80, H + 80); } else ctx.drawImage(neb, -20 + nebOX, -20 + nebOY);
+  const nv = nebOn(); if (nv) { ctx.fillStyle = TH.base; ctx.fillRect(-40, -40, W + 80, H + 80); } else nebFlat();
   ctx.globalCompositeOperation = 'lighter'; drawStars(); ctx.globalCompositeOperation = 'source-over'; if (nv) drawNebula(); /* thick gas hides the stars behind it */ pbrT = LOW ? 3 : 4; drawField(); drawLens();
   ctx.translate(W / 2 - camX, H / 2 - camY); worldM = ctx.getTransform();
   if (gmode === 'world' && mode === 'play') drawHoles();
