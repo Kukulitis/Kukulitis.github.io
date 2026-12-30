@@ -655,6 +655,7 @@ body:not(.touch) .srow2.to{display:none}
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="fps"></i></div><div class="stx"><b>FPS counter</b><small>Shows frame rate at the bottom of the screen.</small></div><div class="opts sopt" data-set="fps"><button data-v="off">Off</button><button data-v="on">On</button></div></div>
 <div class="sgt">Effects</div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="shake"></i></div><div class="stx"><b>Screen shake</b><small>Camera shake on explosions and hits. 0% turns it off.</small></div><label class="sl" data-sl="shk" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="shk"><output></output></label></div>
+<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Asteroid surfaces</b><small>PBR lights rock, metal, ice and glass like real materials. Fast quality always uses Simple.</small></div><div class="opts sopt" data-set="pbr"><button data-v="on">PBR</button><button data-v="off">Simple</button></div></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Background asteroids</b><small>The drifting field behind the arena. It is scenery only, you cannot hit it.</small></div><label class="sl" data-sl="bgd" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="bgd"><output></output></label></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="bolt"></i></div><div class="stx"><b>Screen flashes</b><small>Full-screen flashes from hits, bombs and big moments. Lower it if bright flashes bother you.</small></div><label class="sl" data-sl="fls" data-u="%"><input type="range" min="0" max="100" step="10" aria-label="fls"><output></output></label></div>
 </div>
@@ -797,7 +798,7 @@ body:not(.touch) .srow2.to{display:none}
 <script>
 'use strict';
 // Versioning: next version -> next whole number (4.00), sub version -> +0.01 (3.01)
-const VERSION = '4.56';
+const VERSION = '4.57';
 const TAU = Math.PI * 2;
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
@@ -944,7 +945,7 @@ let save = { abil: {}, abTry: {}, seen: { k: {}, b: {} }, upv: 3, dust: 0, up: {
 const SAVE0 = JSON.stringify(save);
 let lastPacked = '';
 // V4.53 settings: device options with defaults
-const OPT0 = { vm: 100, vmu: 100, vfx: 100, shk: 100, fls: 100, fps: false, lk: 100, ret: 100, stk: 100, vib: true, bgd: 100, tab: 'audio' };
+const OPT0 = { vm: 100, vmu: 100, vfx: 100, shk: 100, fls: 100, fps: false, lk: 100, ret: 100, stk: 100, vib: true, bgd: 100, pbr: true, tab: 'audio' };
 const O = k => { const o = save.opt || (save.opt = {}); return o[k] ?? OPT0[k]; };
 function loadSave() {
   try {
@@ -1725,7 +1726,7 @@ function getMesh(v, size, i, tc) {
   if (!m) {
     if (meshLib.size > 400) meshLib.clear();
     const R = [0, 13, 24, 42][size] * U;
-    m = seeded(hash2(i + 1, size, 100 + AVAR.indexOf(v)), () => { const pts = astShape(v, R, size); return { v, size, R, tc, pts, fx: astFeat(v, R, pts), cuts: [], spr: null }; });
+    m = seeded(hash2(i + 1, size, 100 + AVAR.indexOf(v)), () => { const pts = astShape(v, R, size); return { v, size, R, tc, pts, fx: astFeat(v, R, pts), cuts: [], spr: null, tx: { ox: 0, oy: 0, kx: 1, ky: 1, R, L: pts[0][0], w: -pts[1][1], s: hash2(i, size, 55 + AVAR.indexOf(v)) } }; });
     meshLib.set(key, m);
   }
   return m;
@@ -1734,7 +1735,7 @@ function shapeAst(o) {
   o.mesh = getMesh(o.v, o.size, hash2(o.seed, 3, 7) * MESH_N | 0, o.tc);
   const k = o.R / o.mesh.R; o.kx = k * (0.9 + 0.2 * hash2(o.seed, 4, 7)) * (hash2(o.seed, 5, 7) < 0.5 ? -1 : 1); o.ky = k * (0.9 + 0.2 * hash2(o.seed, 6, 7));
   if (o.v === 'dark') { o.kx = o.ky = k; }
-  o.pts = o.fx = null; o.cuts = []; o.spr = null;
+  o.pts = o.fx = null; o.cuts = []; o.spr = o.pb = null;
 }
 // an instance only gets geometry of its own at the moment it breaks
 function bakeInst(o) {
@@ -1742,7 +1743,180 @@ function bakeInst(o) {
   const { mesh: m, kx, ky } = o, kr = (Math.abs(kx) + Math.abs(ky)) / 2, sp = P => P.map(([x, y]) => [x * kx, y * ky]);
   o.pts = sp(m.pts); if (kx < 0) o.pts.reverse();
   o.fx = m.fx.map(f => { const g = Object.assign({}, f); if ('x' in f) { g.x *= kx; g.y *= ky; } if ('r' in f) g.r *= kr; if (f.p) g.p = sp(f.p); if (f.v) g.v = sp(f.v); return g; });
-  o.mesh = null; o.spr = null;
+  o.tx = Object.assign({}, m.tx, { kx, ky }); o.mesh = null; o.spr = null; o.pb = null;
+}
+// ================= PBR SURFACES (V4.57) =================
+// every mesh gets generated material maps (height, normal, albedo, roughness, metalness, occlusion) and is shaded with
+// a Cook-Torrance GGX model. The light comes from the black hole, so each mesh is lit once per light angle and cached;
+// drawing a rock is then only a blend between the two nearest angles.
+const PMAT = { // lo/hi albedo, roughness, metalness, bump, translucency, clear reflections
+  ember: { lo: [28, 20, 20], hi: [92, 62, 52], ro: 0.82, me: 0, bp: 1.15, tr: 0, en: 0.15 },
+  comet: { lo: [62, 74, 92], hi: [150, 172, 192], ro: 0.55, me: 0, bp: 0.9, tr: 0.25, en: 0.4 },
+  crystal: { lo: [8, 84, 44], hi: [46, 172, 98], ro: 0.14, me: 0, bp: 0.04, tr: 0.38, en: 1.6 },
+  obsidian: { lo: [16, 9, 14], hi: [46, 26, 36], ro: 0.13, me: 0, bp: 0.12, tr: 0, en: 1.7 },
+  gold: { lo: [58, 44, 32], hi: [142, 112, 80], ro: 0.78, me: 0, bp: 1.05, tr: 0, en: 0.8 },
+  ice: { lo: [46, 98, 142], hi: [112, 164, 196], ro: 0.18, me: 0, bp: 0.2, tr: 0.35, en: 1.3 },
+  ion: { lo: [6, 66, 104], hi: [34, 146, 188], ro: 0.14, me: 0, bp: 0.04, tr: 0.38, en: 1.6 },
+  monolith: { lo: [72, 64, 108], hi: [122, 112, 168], ro: 0.36, me: 0.85, bp: 0.14, tr: 0, en: 1.5 },
+  dark: { lo: [22, 3, 30], hi: [70, 12, 84], ro: 0.1, me: 0.2, bp: 0, tr: 0.3, en: 1.6 },
+};
+const NT = 256, LIN = new Float32Array(256), TONE = new Uint8ClampedArray(4096);
+for (let i = 0; i < 256; i++) LIN[i] = Math.pow(i / 255, 2.2);
+for (let i = 0; i < 4096; i++) { const x = i / 1024, y = x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14); TONE[i] = Math.pow(Math.min(1, y), 1 / 2.2) * 255 + 0.5; } // ACES curve
+let ntF = null, ntC = null, ntE = null, pbrT = 0, pbrN = 0, pbrGC = 0;
+const pbrCv = document.createElement('canvas'), pbrX = pbrCv.getContext('2d', { willReadFrequently: true });
+function pbrNoise() { // tileable detail noise and cracked cells, made once
+  ntF = new Float32Array(NT * NT); ntC = new Float32Array(NT * NT); ntE = new Float32Array(NT * NT);
+  let amp = 0.5;
+  for (let o = 0, f = 4; o < 6; o++, f *= 2, amp *= 0.55) {
+    const st = NT / f; for (let y = 0; y < NT; y++) { const gy = y / st, iy = gy | 0, ty = gy - iy, wy = ty * ty * (3 - 2 * ty);
+      for (let x = 0; x < NT; x++) { const gx = x / st, ix = gx | 0, tx = gx - ix, wx = tx * tx * (3 - 2 * tx), a = hash2(ix, iy, o), b = hash2((ix + 1) % f, iy, o), c = hash2(ix, (iy + 1) % f, o), d = hash2((ix + 1) % f, (iy + 1) % f, o);
+        ntF[y * NT + x] += amp * (a + (b - a) * wx + (c - a + (a - b - c + d) * wx) * wy - 0.5) * 2; } }
+  }
+  const G = 8, cs = NT / G;
+  for (let y = 0; y < NT; y++) for (let x = 0; x < NT; x++) {
+    const cx = x / cs | 0, cy = y / cs | 0; let d1 = 1e9, d2 = 1e9, id = 0;
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const ax = (cx + i + G) % G, ay = (cy + j + G) % G, dx = (cx + i + hash2(ax, ay, 91)) * cs - x, dy = (cy + j + hash2(ax, ay, 92)) * cs - y, d = dx * dx + dy * dy; if (d < d1) { d2 = d1; d1 = d; id = hash2(ax, ay, 93); } else if (d < d2) d2 = d; }
+    ntC[y * NT + x] = id; ntE[y * NT + x] = Math.min(1, (Math.sqrt(d2) - Math.sqrt(d1)) / cs * 2.2);
+  }
+}
+const smooth01 = (a, b, x) => { x = (x - a) / (b - a); x = x < 0 ? 0 : x > 1 ? 1 : x; return x * x * (3 - 2 * x); };
+function boxBlur(A, B, S, r) {
+  if (r < 1) return; const w = 1 / (2 * r + 1);
+  for (let y = 0; y < S; y++) { const o = y * S; let t = A[o] * (r + 1); for (let i = 1; i <= r; i++) t += A[o + Math.min(S - 1, i)]; for (let x = 0; x < S; x++) { B[o + x] = t * w; t += A[o + Math.min(S - 1, x + r + 1)] - A[o + Math.max(0, x - r)]; } }
+  for (let x = 0; x < S; x++) { let t = B[x] * (r + 1); for (let i = 1; i <= r; i++) t += B[Math.min(S - 1, i) * S + x]; for (let y = 0; y < S; y++) { A[y * S + x] = t * w; t += B[Math.min(S - 1, y + r + 1) * S + x] - B[Math.max(0, y - r) * S + x]; } }
+}
+function pbrMaps(q) {
+  if (!ntF) pbrNoise();
+  const v = q.v, m = amat(q), T = q.tx, R = T.R, half = q.spr.half, ts = Math.min(DPR, 1.5), S = Math.max(8, Math.ceil(half * 2 * ts)), N = S * S;
+  let P = PMAT[v];
+  if (!P) { const c = hexRgb(q.tc || '#8a7a70').split(',').map(Number), g = (c[0] + c[1] + c[2]) / 3; P = { lo: c.map(x => (x * 0.4 + g * 0.6) * 0.42), hi: c.map(x => Math.min(200, (x * 0.42 + g * 0.58) * 1.18 + 14)), ro: 0.88, me: 0, bp: 1.1, tr: 0, en: 0.12 }; }
+  if (pbrCv.width < S) pbrCv.width = pbrCv.height = S;
+  const X = pbrX, line = p => { X.beginPath(); p.forEach(([x, y], i) => i ? X.lineTo(x, y) : X.moveTo(x, y)); };
+  const start = () => { X.setTransform(1, 0, 0, 1, 0, 0); X.globalCompositeOperation = 'source-over'; X.clearRect(0, 0, S, S); X.setTransform(ts, 0, 0, ts, S / 2, S / 2); X.lineJoin = X.lineCap = 'round'; };
+  start(); line(q.pts); X.closePath(); X.fillStyle = '#fff'; X.fill();
+  const msk = X.getImageData(0, 0, S, S).data, A = new Uint8Array(N); for (let i = 0; i < N; i++) A[i] = msk[i * 4 + 3];
+  // painted features: red = cracks, green = metal, blue = glowing cracks
+  start(); X.globalCompositeOperation = 'lighter';
+  for (const f of q.fx) {
+    if (f.t === 'crk' || f.t === 'frac') { line(f.p); X.strokeStyle = 'rgb(110,0,0)'; X.lineWidth = 2.6; X.stroke(); X.strokeStyle = 'rgb(145,0,0)'; X.lineWidth = 1.1; X.stroke(); }
+    else if (f.t === 'vein') { line(f.p); X.strokeStyle = 'rgb(0,120,0)'; X.lineWidth = 4.4; X.stroke(); X.strokeStyle = 'rgb(0,135,0)'; X.lineWidth = 2.6; X.stroke(); }
+    else if (f.t === 'nug') { X.fillStyle = 'rgb(0,255,0)'; X.beginPath(); X.arc(f.x, f.y, f.r * 1.15, 0, TAU); X.fill(); }
+    else if (f.t === 'glow') { line(f.p); X.strokeStyle = 'rgb(0,0,130)'; X.lineWidth = (f.w || 1.5) + 3; X.stroke(); X.strokeStyle = 'rgb(0,0,125)'; X.lineWidth = (f.w || 1.5) + 1; X.stroke(); }
+  }
+  const pd = X.getImageData(0, 0, S, S).data, pt = new Float32Array(N * 4), ch = new Float32Array(N), cb = new Float32Array(N);
+  for (let k = 0; k < 3; k++) { let any = 0; for (let i = 0; i < N; i++) any |= ch[i] = pd[i * 4 + k]; if (!any) continue; boxBlur(ch, cb, S, 1); for (let i = 0; i < N; i++) pt[i * 4 + k] = ch[i]; }
+  let ct = null;
+  if (q.cuts && q.cuts.length) { start(); for (const p of q.cuts) { line(p); X.strokeStyle = 'rgba(255,255,255,.45)'; X.lineWidth = R * 0.2; X.stroke(); X.strokeStyle = 'rgba(255,255,255,.8)'; X.lineWidth = R * 0.09; X.stroke(); } ct = X.getImageData(0, 0, S, S).data; }
+  // distance to the outline (chamfer), in px
+  const D = new Float32Array(N), B = new Float32Array(N), q2 = 1.4142;
+  for (let i = 0; i < N; i++) D[i] = A[i] > 127 ? 1e6 : 0;
+  for (let y = 1; y < S - 1; y++) for (let x = 1; x < S - 1; x++) { const i = y * S + x; if (D[i]) D[i] = Math.min(D[i], D[i - 1] + 1, D[i - S] + 1, D[i - S - 1] + q2, D[i - S + 1] + q2); }
+  for (let y = S - 2; y > 0; y--) for (let x = S - 2; x > 0; x--) { const i = y * S + x; if (D[i]) D[i] = Math.min(D[i], D[i + 1] + 1, D[i + S] + 1, D[i + S + 1] + q2, D[i + S - 1] + q2); }
+  const Rp = R * ts, H = new Float32Array(N), xtal = v === 'crystal' || v === 'ion', block = v === 'ice' || v === 'monolith';
+  let dm = 1; for (let i = 0; i < N; i++) if (D[i] > dm) dm = D[i];
+  const ikx = 1 / T.kx, iky = 1 / T.ky, so = T.s * 977;
+  const mx = new Float32Array(S), my = new Float32Array(S); for (let i = 0; i < S; i++) { const p = (i + 0.5 - S / 2) / ts; mx[i] = (p + T.ox) * ikx / R; my[i] = (p + T.oy) * iky / R; }
+  // --- height
+  if (xtal) { const L = T.L / R, w = T.w / R; for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const i = y * S + x, ax = Math.abs(mx[x]), ay = my[y]; H[i] = Math.min(w * 0.62, (w - Math.abs(ay + w * 0.12)) * 1.5, (L - ax) * 1.1 - Math.abs(ay) * 0.55, D[i] / Rp * 2.4) * Rp; } boxBlur(H, B, S, 1); }
+  else if (block) { const bv = Rp * (v === 'ice' ? 0.2 : 0.1); for (let i = 0; i < N; i++) { const t = Math.min(1, D[i] / bv); H[i] = bv * (v === 'ice' ? Math.sin(t * Math.PI / 2) : t) * 0.9; } boxBlur(H, B, S, Math.max(1, Rp * 0.025 | 0)); }
+  else { const w = v === 'dark' ? dm : Math.max(dm * 0.95, Rp * 0.45); for (let i = 0; i < N; i++) { const t = 1 - Math.min(1, D[i] / w); H[i] = w * Math.sqrt(1 - t * t) * (v === 'obsidian' ? 0.45 : 0.72); } const r = Math.max(1, Rp * 0.07 | 0); boxBlur(H, B, S, r); if (v !== 'obsidian') boxBlur(H, B, S, r); }
+  const cv = new Float32Array(N), nA = new Float32Array(N); // crater shade, low noise
+  const bump = P.bp * Rp * 0.085;
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const i = y * S + x; if (!A[i]) continue;
+    const u = mx[x] * 58 + so, w = my[y] * 58 + so * 1.7, a = ((u | 0) & 255) + ((w | 0) & 255) * NT, b = ((u * 2.7 | 0) & 255) + ((w * 2.7 | 0) & 255) * NT;
+    const n1 = ntF[a], n2 = ntF[b]; nA[i] = n1 * 0.65 + n2 * 0.35;
+    H[i] += bump * (n1 + n2 * 0.42);
+    if (pt[i * 4]) H[i] -= pt[i * 4] / 255 * Rp * (v === 'ice' ? 0.012 : 0.06);
+    if (pt[i * 4 + 1]) H[i] += pt[i * 4 + 1] / 255 * Rp * 0.045;
+    if (pt[i * 4 + 2]) H[i] -= pt[i * 4 + 2] / 255 * Rp * 0.05;
+  }
+  for (const f of q.fx) if (f.t === 'cr') {
+    const cx = f.x * ts + S / 2, cy = f.y * ts + S / 2, r = f.r * ts * 1.1, e = r * 1.6;
+    for (let y = Math.max(0, cy - e | 0); y < Math.min(S, cy + e); y++) for (let x = Math.max(0, cx - e | 0); x < Math.min(S, cx + e); x++) {
+      const i = y * S + x; if (!A[i]) continue; const d = Math.hypot(x - cx, y - cy) / r + nA[i] * 0.12;
+      if (d < 1) { const k = 1 - d * d; H[i] -= k * r * 0.42; cv[i] = Math.max(cv[i], Math.min(1, k * 1.6)); }
+      H[i] += r * 0.13 * Math.exp(-((d - 1.05) ** 2) * 28);
+    }
+  }
+  // --- normal, occlusion and the surface parameters
+  const M = { S, half, ts, P, A, nx: new Float32Array(N), ny: new Float32Array(N), nz: new Float32Array(N), c: new Float32Array(N * 3), ro: new Float32Array(N), me: new Float32Array(N), ao: new Float32Array(N) };
+  const Bl = Float32Array.from(H); boxBlur(Bl, B, S, Math.max(2, Rp * 0.09 | 0));
+  const lo = P.lo.map(x => LIN[Math.min(255, x | 0)]), hi = P.hi.map(x => LIN[Math.min(255, x | 0)]), core = m.core.split(',').map(x => LIN[+x]);
+  for (let y = 1; y < S - 1; y++) for (let x = 1; x < S - 1; x++) {
+    const i = y * S + x; if (!A[i]) continue;
+    const hc = H[i], hl = A[i - 1] ? H[i - 1] : hc - 1, hr = A[i + 1] ? H[i + 1] : hc - 1, hu = A[i - S] ? H[i - S] : hc - 1, hd = A[i + S] ? H[i + S] : hc - 1;
+    let gx = (hl - hr) / 2, gy = (hu - hd) / 2;
+    const u = mx[x] * 40 + so, w = my[y] * 40 + so, ci = ((u | 0) & 255) + ((w | 0) & 255) * NT;
+    if (v === 'obsidian') { const id = ntC[ci]; gx += Math.cos(id * 40) * 0.42; gy += Math.sin(id * 40) * 0.42; }
+    if (v === 'monolith') gy += ntF[((my[y] * 700 + so | 0) & 255) * NT + 7] * 0.09; // brushed metal
+    const il = 1 / Math.sqrt(gx * gx + gy * gy + 1); M.nx[i] = gx * il; M.ny[i] = gy * il; M.nz[i] = il;
+    M.ao[i] = Math.max(0.25, Math.min(1.15, 1 + (hc - Bl[i]) / Rp * 7));
+    let t = Math.max(0, Math.min(1, 0.45 + nA[i] * 1.15 - cv[i] * 0.4)), ro = P.ro + nA[i] * 0.14, me = P.me;
+    let r = lo[0] + (hi[0] - lo[0]) * t, g = lo[1] + (hi[1] - lo[1]) * t, b = lo[2] + (hi[2] - lo[2]) * t;
+    if (v === 'comet') { const f = smooth01(0.02, 0.3, nA[i] + my[y] * -0.12); r += (0.42 - r) * f; g += (0.55 - g) * f; b += (0.7 - b) * f; ro = ro * (1 - f) + 0.3 * f; }
+    if (v === 'ice' || xtal) { const e = 1 - ntE[ci], k = Math.pow(e, 9) * (xtal ? 0.22 : 0.45); r += (0.95 - r) * k; g += (1 - g) * k; b += (1 - b) * k; }
+    if (v === 'obsidian') { const e = Math.pow(1 - ntE[ci], 6); r += 0.1 * e; g += 0.05 * e; b += 0.07 * e; }
+    if (v === 'monolith' && pt[i * 4 + 2]) ro = 0.6;
+    const mt = pt[i * 4 + 1] / 255; if (mt > 0) { const f = smooth01(0.1, 0.6, mt); r += (1 - r) * f; g += (0.68 - g) * f; b += (0.2 - b) * f; me = me + (1 - me) * f; ro = ro * (1 - f) + (0.26 + nA[i] * 0.2) * f; }
+    const cr = pt[i * 4] / 255; if (cr > 0 && v !== 'ice') { const f = 1 - cr * 0.6; r *= f; g *= f; b *= f; }
+    if (ct && ct[i * 4 + 3]) { const f = ct[i * 4 + 3] / 255 * (0.55 + nA[i] * 0.5); r += (core[0] * 0.75 - r) * f; g += (core[1] * 0.75 - g) * f; b += (core[2] * 0.75 - b) * f; } // freshly broken stone is paler
+    M.c[i * 3] = r; M.c[i * 3 + 1] = g; M.c[i * 3 + 2] = b; M.ro[i] = Math.max(0.08, Math.min(1, ro)); M.me[i] = me;
+  }
+  return M;
+}
+const PBR_A = LOW ? 8 : 16;
+function pbrCol() { return gmode === 'world' ? '255,226,196' : mixC(TH.rim || '255,220,190', '255,246,236', 0.72); }
+function pbrShade(M, k, lc, out) {
+  const { S, P, A, nx, ny, nz, c, ro, me, ao } = M, an = k / PBR_A * TAU, el = 0.62, lx = Math.cos(an) * Math.cos(el), ly = Math.sin(an) * Math.cos(el), lz = Math.sin(el);
+  const lr = LIN[lc[0]] * 3.1, lg = LIN[lc[1]] * 3.1, lb = LIN[lc[2]] * 3.1, hl = Math.hypot(lx, ly, lz + 1), hx = lx / hl, hy = ly / hl, hz = (lz + 1) / hl, vh = hz, f5 = Math.pow(1 - vh, 5), tr = P.tr, en = P.en, d = out.data;
+  for (let i = 0, j = 0, n = S * S; i < n; i++, j += 4) {
+    if (!A[i]) { d[j + 3] = 0; continue; }
+    const X = nx[i], Y = ny[i], Z = nz[i] || 1, a = ro[i], m1 = me[i], o = ao[i], r = c[i * 3], g = c[i * 3 + 1], b = c[i * 3 + 2];
+    let nl = X * lx + Y * ly + Z * lz; const wrap = tr ? Math.max(0, (nl + 0.7) / 1.7) * tr : 0, thru = tr ? Math.pow(Math.max(0, -(X * lx + Y * ly) * 0.8 + 0.3), 2) * tr * 0.5 : 0; if (nl < 0) nl = 0;
+    const nh = Math.max(0, X * hx + Y * hy + Z * hz), al = a * a, a2 = al * al, dn = nh * nh * (a2 - 1) + 1, D = a2 / (3.1416 * dn * dn + 1e-5), kk = (a + 1) * (a + 1) / 8, G = nl / (nl * (1 - kk) + kk) / (Z * (1 - kk) + kk);
+    const sp = Math.min(6, D * G * 0.25), f0r = 0.04 + (r - 0.04) * m1, f0g = 0.04 + (g - 0.04) * m1, f0b = 0.04 + (b - 0.04) * m1, kd = (1 - m1) * 0.3183 * (nl * (1 - tr * 0.5) + wrap * 0.7 + thru);
+    // soft surroundings: a reflected sky with a bright band toward the hole and a cool one opposite
+    const fr = Math.pow(1 - Z, 4), rx = 2 * Z * X, ry = 2 * Z * Y, rd = rx * lx + ry * ly, e1 = (0.1 + 0.95 * smooth01(0.25, 0.75, rd) + 0.3 * smooth01(0.35, 0.85, -rd)) * en * (1 - a * 0.75) * o, am = (0.11 + 0.05 * (X * lx + Y * ly)) * o, ed = fr * 0.16;
+    const R = (r * kd + (f0r + (1 - f0r) * f5) * sp) * lr * Math.min(1, o) + r * (1 - m1) * am * 0.95 + e1 * (f0r + (1 - f0r) * fr * 0.6) + ed * lr * 0.2;
+    const Gg = (g * kd + (f0g + (1 - f0g) * f5) * sp) * lg * Math.min(1, o) + g * (1 - m1) * am + e1 * (f0g + (1 - f0g) * fr * 0.6) + ed * lg * 0.2;
+    const Bb = (b * kd + (f0b + (1 - f0b) * f5) * sp) * lb * Math.min(1, o) + b * (1 - m1) * am * 1.15 + e1 * (f0b + (1 - f0b) * fr * 0.6) * 1.1 + ed * lb * 0.24;
+    d[j] = TONE[Math.min(4095, R * 1024 | 0)]; d[j + 1] = TONE[Math.min(4095, Gg * 1024 | 0)]; d[j + 2] = TONE[Math.min(4095, Bb * 1024 | 0)]; d[j + 3] = A[i];
+  }
+}
+const pbrOn = () => O('pbr') && gfxTier() < 2;
+function pbrGet(q) {
+  const lc = pbrCol(); let p = q.pb;
+  if (!p || p.d !== DPR) p = q.pb = { d: DPR, lc, use: rtime, M: null, cv: null, have: new Array(PBR_A).fill(null), n: 0 };
+  if (p.lc !== lc) { p.lc = lc; p.n = 0; } // new sector light: old frames stay on screen until each is relit
+  return p;
+}
+function pbrBake(q, k, force) {
+  const p = pbrGet(q); if (p.have[k] === p.lc) return true;
+  if (!force && pbrT <= 0) return false;
+  const t0 = performance.now();
+  if (!p.M) { p.M = pbrMaps(q); if (!p.cv) { const G = PBR_A / 4; p.cv = document.createElement('canvas'); p.cv.width = p.M.S * 4; p.cv.height = p.M.S * G; p.g = p.cv.getContext('2d'); p.img = p.g.createImageData(p.M.S, p.M.S); p.S = p.M.S; p.half = p.S / p.M.ts / 2; } }
+  pbrShade(p.M, k, p.lc.split(',').map(Number), p.img); p.g.putImageData(p.img, (k % 4) * p.S, (k >> 2) * p.S);
+  p.have[k] = p.lc; p.n++; pbrN++;
+  if (p.n >= PBR_A) p.M = null; // all angles done, the maps can go
+  pbrT -= performance.now() - t0; return true;
+}
+function pbrDraw(q, ang) {
+  const f = ((ang / TAU % 1) + 1) % 1 * PBR_A, k0 = Math.floor(f) % PBR_A, k1 = (k0 + 1) % PBR_A, t = f - Math.floor(f);
+  pbrBake(q, t < 0.5 ? k0 : k1); pbrBake(q, t < 0.5 ? k1 : k0);
+  const p = q.pb; p.use = rtime; const put = (k, a) => { const o = ctx.globalAlpha; ctx.globalAlpha = a; ctx.drawImage(p.cv, (k % 4) * p.S, (k >> 2) * p.S, p.S, p.S, -p.half, -p.half, p.half * 2, p.half * 2); ctx.globalAlpha = o; };
+  const h0 = p.have[k0], h1 = p.have[k1];
+  if (h0 && h1) { put(k0, 1); if (t > 0.02) put(k1, t); return true; }
+  if (h0 || h1) { put(h0 ? k0 : k1, 1); return true; }
+  for (let i = 2; i <= PBR_A / 2; i++) for (const k of [(k0 + i) % PBR_A, (k0 - i + PBR_A) % PBR_A]) if (p.have[k]) { put(k, 1); return true; }
+  return false;
+}
+// leftover time each frame goes into lighting the angles that will be needed next
+function pbrIdle() {
+  if (rtime - pbrGC > 10 || rtime < pbrGC) { pbrGC = rtime; for (const m of meshLib.values()) if (m.pb && rtime - (m.pb.use || 0) > 45) m.pb = null; } // forget surfaces nobody has seen for a while
+  if (!pbrOn() || pbrT <= 0) return;
+  for (const a of asts) { const q = a.mesh || a; if (!q.mesh && !a.mesh && !onScr(a.x, a.y, 200)) continue; if (!q.spr) continue; const p = q.pb; if (p && p.lc === pbrCol() && p.n >= PBR_A) continue; for (let k = 0; k < PBR_A; k++) { if (!pbrBake(q, k)) return; if (pbrT <= 0) return; } }
 }
 // small reusable stamps for things that exist in large numbers (enemy bullets, stardust, boss bubbles)
 const stamps = new Map();
@@ -1758,7 +1932,7 @@ function stamp(key, half, paint) {
 const onScr = (x, y, m) => Math.abs(x - camX) < W / 2 + m && Math.abs(y - camY) < H / 2 + m;
 // ---- the drifting field behind the arena: three parallax layers, endless, nothing stored. Each grid cell's rocks are
 // worked out from its coordinates alone, and all of them are drawn from one small atlas.
-const FLD = [{ p: 0.1, cs: 84, R: 4, dim: 0.72, dr: 3 }, { p: 0.22, cs: 150, R: 7, dim: 0.66, dr: 6 }, { p: 0.38, cs: 290, R: 11.5, dim: 0.62, dr: 10 }];
+const FLD = [{ p: 0.1, cs: 84, R: 4, dim: 0.8, dr: 3 }, { p: 0.22, cs: 150, R: 7, dim: 0.76, dr: 6 }, { p: 0.38, cs: 290, R: 11.5, dim: 0.74, dr: 10 }];
 let fldAtlas = null, fldKey = '', fldN = 0;
 function fldNoise(x, y, s) {
   const xi = Math.floor(x), yi = Math.floor(y), e = t => t * t * (3 - 2 * t), fx = e(x - xi), fy = e(y - yi);
@@ -1766,16 +1940,18 @@ function fldNoise(x, y, s) {
 }
 function fldBuild() {
   const world = gmode === 'world' && ow, bio = world && BIOMES[ow.biome], v = world ? (ow.wb || !bio ? '' : bio.v || '') : AVAR[Math.min(sector, NS) - 1] || '';
-  const tc = TH.rock || '#6a6078', key = [v, tc, TH.base, U.toFixed(3), DPR].join('|');
+  const tc = TH.rock || '#6a6078', key = [v, tc, TH.base, U.toFixed(3), DPR, pbrOn()].join('|');
   if (key === fldKey) return;
+  // light the needed meshes a little per frame and keep showing the old field until they are all ready
+  if (pbrOn()) for (let i = 0; i < MESH_N; i++) { const m = getMesh(i < 5 ? '' : v, 2, i, tc); if (!m.spr || m.spr.d !== DPR) astSprite(m); if (!pbrBake(m, 2)) return; }
   fldKey = key;
   const C = Math.ceil(FLD[2].R * 1.5 * U) * 2, c = document.createElement('canvas'), d = DPR;
   c.width = Math.ceil(C * MESH_N * d); c.height = Math.ceil(C * 3 * d);
   const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
   for (let l = 0; l < 3; l++) for (let i = 0; i < MESH_N; i++) {
     const m = getMesh(i < 5 ? '' : v, 2, i, tc); if (!m.spr || m.spr.d !== DPR) astSprite(m);
-    const h = m.spr.half * FLD[l].R * U / m.R;
-    g.setTransform(d, 0, 0, d, (i + 0.5) * C * d, (l + 0.5) * C * d); g.drawImage(m.spr.c, -h, -h, h * 2, h * 2);
+    const pb = pbrOn(), h = m.spr.half * FLD[l].R * U / m.R;
+    g.setTransform(d, 0, 0, d, (i + 0.5) * C * d, (l + 0.5) * C * d); if (pb) { pbrBake(m, 2, true); const p = m.pb; g.drawImage(p.cv, 2 * p.S, 0, p.S, p.S, -h, -h, h * 2, h * 2); } else g.drawImage(m.spr.c, -h, -h, h * 2, h * 2);
   }
   // push each layer back into the haze of the sector so it never reads as something you can hit
   g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = TH.base;
@@ -1785,7 +1961,7 @@ function fldBuild() {
 function drawField() {
   fldN = 0;
   const amt = O('bgd') / 100 * [1, 0.8, 0.55, 0.3][gfxTier()]; if (amt <= 0 || mode === 'warp' || (gmode === 'world' && ow && ow.wb)) return;
-  fldBuild();
+  fldBuild(); if (!fldAtlas) return;
   const A = fldAtlas, C = A.C, Cd = C * DPR, B = ctx.getTransform(), tE = lensE, k4 = 4 * tE * tE, sd = gmode === 'world' && ow ? ow.seed | 0 : sector * 97;
   for (let l = 0; l < 3; l++) {
     const L = FLD[l], cs = L.cs * U, ox = camX * L.p + rtime * L.dr * U, oy = camY * L.p + rtime * L.dr * 0.35 * U;
@@ -1979,6 +2155,7 @@ function splitAst(a) {
     const [cx, cy] = polyCentroid(Q), sp = rand(45, 90) * U;
     const o = { x: a.x + cx * cs - cy * sn, y: a.y + cx * sn + cy * cs, vx: a.vx + wnx * sp * sd + rand(-12, 12) * U, vy: a.vy + wny * sp * sd + rand(-12, 12) * U, size: ns, rot: a.rot, vr: a.vr + sd * rand(0.3, 1.1), v: a.v, tc: a.tc, m: a.m, hit: 0, bw: -1, dead: false, ck: a.ck };
     o.pts = Q.map(([x, y]) => [x - cx, y - cy]); o.fx = shiftF(a.fx, -cx, -cy); o.cuts = (a.cuts || []).concat([cut]).map(p => p.map(([x, y]) => [x - cx, y - cy]));
+    o.tx = Object.assign({}, a.tx, { ox: a.tx.ox + cx, oy: a.tx.oy + cy });
     let md = 0, sum = 0; for (const [x, y] of o.pts) { const h = Math.hypot(x, y); md = Math.max(md, h); sum += h; }
     o.R = (md + sum / o.pts.length) / 2;
     o.hp = o.max = [0, 1, 2, 4][ns] * hpMul() * varHp(a.v);
@@ -3592,7 +3769,7 @@ function openProfile() {
 function profSum() { $('pSum').innerHTML = `◆ ${fmt(save.dust)} <small>${Math.min(NS, save.unlocked - 1)}/${NS} SECTORS</small>`; }
 $('pilotBtn').onclick = () => { audio(); sfx.ui(); openProfile(); };
 function renderSettings() {
-  const cur = { look: save.look ? 'on' : 'off', cam: save.cam === 'fixed' ? 'fixed' : 'follow', snd: muted ? 'off' : 'on', gfx: save.gfx || 'auto', fps: O('fps') ? 'on' : 'off', vib: O('vib') ? 'on' : 'off' };
+  const cur = { look: save.look ? 'on' : 'off', cam: save.cam === 'fixed' ? 'fixed' : 'follow', snd: muted ? 'off' : 'on', gfx: save.gfx || 'auto', fps: O('fps') ? 'on' : 'off', pbr: O('pbr') ? 'on' : 'off', vib: O('vib') ? 'on' : 'off' };
   document.querySelectorAll('#settings .opts').forEach(g => g.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === cur[g.dataset.set])));
   document.querySelectorAll('#settings .sl').forEach(l => slSync(l, O(l.dataset.sl)));
   const tab = O('tab');
@@ -3636,6 +3813,7 @@ $('settings').addEventListener('click', e => {
   if (k === 'cam') save.cam = v;
   if (k === 'look') save.look = v === 'on';
   if (k === 'fps') save.opt.fps = v === 'on';
+  if (k === 'pbr') save.opt.pbr = v === 'on';
   if (k === 'vib') { save.opt.vib = v === 'on'; if (v === 'on') buzz(40); }
   if (k === 'gfx') { save.gfx = v; gfxNoUp = false; resize(); }
   if (k === 'snd') { save.muted = v === 'off'; setMute(save.muted); }
@@ -6809,13 +6987,15 @@ function drawAst(a) {
   const S = Q.spr, h = S.half;
   if (a.v === 'comet' || a.v === 'dark') astFx(a, 1, 0, true);
   ctx.save(); ctx.translate(a.x, a.y); ctx.rotate(a.rot); if (a.mesh) ctx.scale(a.kx, a.ky);
-  ctx.drawImage(S.c, -h, -h, h * 2, h * 2);
+  const la = Math.atan2(CY - a.y, CX - a.x) - a.rot, lx = Math.cos(la) * (a.mesh && a.kx < 0 ? -1 : 1), ly = Math.sin(la), R = Q.R, lit = pbrOn() && pbrDraw(Q, Math.atan2(ly, lx));
+  if (!lit) ctx.drawImage(S.c, -h, -h, h * 2, h * 2);
   if (S.glow) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.6 + 0.4 * Math.sin(time * (a.v === 'ember' ? 4 : 2) + a.R); ctx.drawImage(S.glow, -h, -h, h * 2, h * 2); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; }
   // light from the black hole: lit face toward it, shadow on the far side
-  const la = Math.atan2(CY - a.y, CX - a.x) - a.rot, lx = Math.cos(la) * (a.mesh && a.kx < 0 ? -1 : 1), ly = Math.sin(la), R = Q.R;
+  if (!lit) {
   const lg = ctx.createLinearGradient(lx * R, ly * R, -lx * R, -ly * R);
   lg.addColorStop(0, `rgba(${TH.rim},0.2)`); lg.addColorStop(0.45, 'rgba(0,0,0,0.04)'); lg.addColorStop(1, 'rgba(0,0,0,0.58)');
   ctx.beginPath(); Q.pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fillStyle = lg; ctx.fill();
+  }
   if (a.hit > 0) { ctx.globalAlpha = 0.9; ctx.drawImage(S.white, -h, -h, h * 2, h * 2); ctx.globalAlpha = 1; }
   ctx.restore();
   if (a.v && a.v !== 'comet' && a.v !== 'dark') astFx(a, Math.cos(a.rot), Math.sin(a.rot));
@@ -7533,7 +7713,7 @@ function draw() {
   const shk = shake * O('shk') / 100;
   if (shk > 0) ctx.translate(shk * 0.5 * (Math.sin(rtime * 61.3) + 0.5 * Math.sin(rtime * 23.7)) / 1.5, shk * 0.5 * (Math.cos(rtime * 57.1) + 0.5 * Math.cos(rtime * 19.3)) / 1.5);
   ctx.drawImage(neb, -20 + nebOX, -20 + nebOY);
-  ctx.globalCompositeOperation = 'lighter'; drawStars(); ctx.globalCompositeOperation = 'source-over'; drawField();
+  ctx.globalCompositeOperation = 'lighter'; drawStars(); ctx.globalCompositeOperation = 'source-over'; pbrT = LOW ? 3 : 4; drawField();
   ctx.translate(W / 2 - camX, H / 2 - camY);
   if (gmode === 'world' && mode === 'play') drawHoles();
   else {
@@ -7549,6 +7729,7 @@ function draw() {
   if (tut && tut.bc) drawBeacon(tut.bc);
   if (pw.well > 0) drawWell();
   for (const a of asts) drawAst(a);
+  pbrIdle();
   for (const d of drones) { if (d.mini) drawMini(d); else { drawDrone(d); droneHp(d); } }
   if (boss) drawBoss(boss);
   ctx.globalCompositeOperation = 'lighter';
