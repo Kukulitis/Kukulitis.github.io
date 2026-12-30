@@ -661,6 +661,7 @@ body:not(.touch) .srow2.to{display:none}
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="shake"></i></div><div class="stx"><b>Screen shake</b><small>Camera shake on explosions and hits. 0% turns it off.</small></div><label class="sl" data-sl="shk" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="shk"><output></output></label></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="bolt"></i></div><div class="stx"><b>Glow</b><small>How strongly lights bloom: shots, engines, explosions, magma and black holes.</small></div><label class="sl" data-sl="blm" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="blm"><output></output></label></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="bolt"></i></div><div class="stx"><b>Light rays</b><small>Beams and shadows in the dust around black holes. Off on Fast quality.</small></div><label class="sl" data-sl="vol" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="vol"><output></output></label></div>
+<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>3D ships and orbs</b><small>Real lit 3D models. Flat uses the old drawn look.</small></div><div class="opts sopt" data-set="m3d"><button data-v="on">3D</button><button data-v="off">Flat</button></div></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Asteroid surfaces</b><small>PBR lights rock, metal, ice and glass like real materials. Fast quality always uses Simple.</small></div><div class="opts sopt" data-set="pbr"><button data-v="on">PBR</button><button data-v="off">Simple</button></div></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Ambient occlusion</b><small>Soft contact shadows under objects and where they come close together.</small></div><label class="sl" data-sl="ao" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="ao"><output></output></label></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Background asteroids</b><small>The drifting field behind the arena. It is scenery only, you cannot hit it.</small></div><label class="sl" data-sl="bgd" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="bgd"><output></output></label></div>
@@ -805,7 +806,7 @@ body:not(.touch) .srow2.to{display:none}
 <script>
 'use strict';
 // Versioning: next version -> next whole number (4.00), sub version -> +0.01 (3.01)
-const VERSION = '4.63';
+const VERSION = '4.64';
 const TAU = Math.PI * 2;
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
@@ -952,7 +953,7 @@ let save = { abil: {}, abTry: {}, seen: { k: {}, b: {} }, upv: 3, dust: 0, up: {
 const SAVE0 = JSON.stringify(save);
 let lastPacked = '';
 // V4.53 settings: device options with defaults
-const OPT0 = { vm: 100, vmu: 100, vfx: 100, shk: 100, fls: 100, fps: false, lk: 100, ret: 100, stk: 100, vib: true, bgd: 100, pbr: true, blm: 100, vol: 100, look: 'cinema', grn: 100, bars: true, ao: 100, tab: 'audio' };
+const OPT0 = { vm: 100, vmu: 100, vfx: 100, shk: 100, fls: 100, fps: false, lk: 100, ret: 100, stk: 100, vib: true, bgd: 100, pbr: true, blm: 100, vol: 100, look: 'cinema', grn: 100, bars: true, ao: 100, m3d: true, tab: 'audio' };
 const O = k => { const o = save.opt || (save.opt = {}); return o[k] ?? OPT0[k]; };
 function loadSave() {
   try {
@@ -1114,9 +1115,199 @@ const SHAPES = {
   bat: [[18, 0], [4, 4], [0, 15], [-6, 8], [-10, 13], [-8, 0], [-10, -13], [-6, -8], [0, -15], [4, -4]],
 };
 function hullPath(c, shape, k) { const p = SHAPES[shape]; c.beginPath(); c.moveTo(p[0][0] * k, p[0][1] * k); for (let i = 1; i < p.length; i++) c.lineTo(p[i][0] * k, p[i][1] * k); c.closePath(); }
+// ================= 3D ENGINE (V4.64) =================
+// a small WebGL2 renderer of our own. It draws one object at a time into a hidden canvas, which is then stamped into the
+// 2D scene, so ships and orbs are real lit 3D models while everything around them stays as it was.
+const V3S = `#version 300 es
+layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in float aM;
+uniform mat3 uR; uniform float uS, uPersp, uThr; out vec3 vN, vO, vW; flat out float vM;
+void main(){ vec3 p=aP; if(aM>6.5) p.x = -9. + (p.x+9.)*uThr; vO=p; vec3 w=uR*p; vN=uR*aN; vW=w; vM=aM; gl_Position=vec4(w.x*uS,-w.y*uS,-w.z*.012,1.-w.z*uPersp); }`;
+const F3S = `#version 300 es
+precision highp float; in vec3 vN, vO, vW; flat in float vM; out vec4 o;
+uniform vec3 uFill,uA,uB,uCock,uEng,uKey,uRim,uL; uniform float uT,uFx,uPods,uGain,uFlash,uThr;
+float h1(vec3 p){ p=fract(p*.3183+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+float ns(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(h1(i),h1(i+vec3(1,0,0)),f.x),mix(h1(i+vec3(0,1,0)),h1(i+vec3(1,1,0)),f.x),f.y),mix(mix(h1(i+vec3(0,0,1)),h1(i+vec3(1,0,1)),f.x),mix(h1(i+vec3(0,1,1)),h1(i+1.),f.x),f.y),f.z); }
+float fb(vec3 p){ return ns(p)*.55+ns(p*2.1)*.28+ns(p*4.3)*.17; }
+vec3 env(vec3 r,float ro){ // a dark sky, a soft light toward the key, a cool one behind, and a light bar that sweeps past
+  vec3 c=mix(vec3(.012,.016,.03),vec3(.10,.13,.2),.5-.5*r.y);
+  c+=uKey*pow(max(dot(r,uL),0.),mix(46.,2.5,ro))*mix(2.6,.55,ro);
+  c+=uRim*pow(max(dot(r,vec3(-uL.xy,uL.z*.4)),0.),mix(14.,2.,ro))*.75;
+  float s=r.x*.72+r.y*.5-sin(uT*.55)*1.25; c+=vec3(.85,.93,1.)*smoothstep(.2+ro*.3,0.,abs(s))*(1.-ro*.75)*1.1;
+  return c; }
+void main(){
+  if(vM>5.5&&vM<6.5&&uPods<.5) discard;
+  vec3 N=normalize(vN),V=vec3(0,0,1); if(N.z<0.) N=-N;
+  float along=clamp(vO.x*.03+.5,0.,1.); vec3 neon=mix(uB,uA,along);
+  if(vM>6.5){ float f=clamp((-9.-vO.x)/(15.*uThr),0.,1.),e=pow(max(N.z,0.),1.5); vec3 c=mix(vec3(1.),uEng,smoothstep(0.,.35,f+(1.-e)*.35))*(1.-f)*(1.-f)*e*1.5; o=vec4(c*(.85+.15*sin(uT*60.+vO.x*3.)),0.); return; }
+  vec3 alb=uFill,em=vec3(0.); float me=.65,ro=.34,al=1.;
+  if(vM<.5||(vM>4.5&&vM<5.5)){ // hull plates
+    alb=mix(uFill*1.5+.03,neon,.13); if(vM>4.5){ alb=mix(uFill+.02,neon,.5); ro=.28; }
+    vec2 g=vec2(vO.x*.2+floor(abs(vO.y)*.34)*.37,abs(vO.y)*.34); vec2 id=floor(g),f=fract(g),w=fwidth(g)*1.1+.015; float ln=max(smoothstep(w.x,0.,min(f.x,1.-f.x)),smoothstep(w.y,0.,min(f.y,1.-f.y)));
+    float pl=h1(vec3(id,3.)); alb*=.78+.44*pl; ro+=(pl-.5)*.2; alb*=1.-ln*.6; em+=neon*step(.86,pl)*.05;
+    if(uFx>.5&&uFx<1.5){ float m=abs(fb(vO*.34+vec3(0,0,uT*.12))-.47),k=smoothstep(.055,0.,m); em+=mix(vec3(1.,.16,.02),vec3(1.,.75,.25),smoothstep(.02,0.,m))*k*(1.5+.5*sin(uT*3.+vO.x)); alb*=.6; me=.1; ro=.75; }
+    else if(uFx>1.5&&uFx<2.5){ vec2 q=vec2(vO.x*.5,abs(vO.y)*.6),qf=fract(q); float tr=max(smoothstep(.12,0.,abs(qf.y-.5))*step(.35,h1(vec3(floor(q.y),2.,1.))),smoothstep(.12,0.,abs(qf.x-.5))*step(.62,h1(vec3(floor(q),4.)))); em+=neon*tr*(.25+1.4*smoothstep(.75,1.,fract(q.x*.18-uT*.7+floor(q.y)*.3))); }
+    else if(uFx>2.5&&uFx<3.5){ float c=fb(vO*.16+vec3(uT*.12,0,uT*.08)); em+=mix(uA,uB,ns(vO*.1+uT*.2))*pow(c,2.6)*2.2; em+=vec3(step(.985,h1(floor(vO*2.2))))*.8; }
+    else if(uFx>3.5&&uFx<4.5){ float q=dot(N,vec3(.6,.5,.62))*2.+uT*.25+vO.x*.03; em+=(.5+.5*cos(6.283*(q+vec3(0.,.33,.67))))*pow(1.-N.z*.75,1.6)*.9; ro=.12; }
+    else if(uFx>4.5&&uFx<5.5){ al=.55+.45*pow(1.-N.z,1.2); em+=neon*pow(1.-N.z,1.8)*.9; }
+    else if(uFx>5.5){ alb*=.12; ro=.16; em+=vec3(step(.982,h1(floor(vO*1.9))))*(.5+.5*sin(uT*4.+vO.x*9.))*.9; }
+  } else if(vM<1.5){ em=neon*uGain*(1.15+.1*sin(uT*3.))+neon*neon*.4; alb=vec3(0.); ro=.5; }
+  else if(vM<2.5){ alb=uCock*.05; em=uCock*(.035+.3*pow(1.-N.z,2.5))+uCock*smoothstep(.5,.0,abs(vO.x*.5-floor(vO.x*.5)-.5)*9.)*.05; me=.0; ro=.05; if(uFx>5.5){ em=neon*pow(1.-N.z,3.)*1.6; } }
+  else if(vM<3.5){ alb=vec3(.11,.12,.14); me=.9; ro=.38; }
+  else if(vM<4.5){ em=mix(uEng,vec3(1.),.45)*(1.2+uThr); }
+  else if(vM<6.5&&vM>5.5){ alb=vec3(.5,.26,.12); em=vec3(1.,.45,.12)*step(-1.2,vO.x)*1.2; me=.5; }
+  float nl=max(dot(N,uL),0.); vec3 H=normalize(uL+V); float a=ro*ro,a2=a*a,nh=max(dot(N,H),0.),d=nh*nh*(a2-1.)+1.; float D=a2/(3.1416*d*d+1e-4);
+  vec3 f0=mix(vec3(.04),alb,me); if(vM>1.5&&vM<2.5) f0=vec3(.12); vec3 F=f0+(1.-f0)*pow(1.-max(N.z,0.),5.);
+  vec3 R=reflect(-V,N); vec3 c=alb*(1.-me)*(nl*uKey*1.1+.10)+alb*me*.10+uKey*nl*F*min(D*.25,5.)+env(R,ro)*F*1.35;
+  c+=uRim*pow(1.-N.z,3.)*.35; c+=em; c=mix(c,vec3(1.6),uFlash);
+  c=c*(2.51*c+.03)/(c*(2.43*c+.59)+.14); c=pow(clamp(c,0.,1.),vec3(1./1.75)); c=clamp(mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.32),0.,1.); o=vec4(c*al,al); }`;
+const V3O = `#version 300 es
+layout(location=0) in vec2 aP; out vec2 p; void main(){ p=aP*2.; gl_Position=vec4(aP,0.,1.); }`;
+const F3O = `#version 300 es
+precision highp float; in vec2 p; out vec4 o; uniform float uT,uKind,uPow,uPx,uRings; uniform vec3 uA,uB,uL;
+float h1(vec3 p){ p=fract(p*.3183+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+float ns(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(h1(i),h1(i+vec3(1,0,0)),f.x),mix(h1(i+vec3(0,1,0)),h1(i+vec3(1,1,0)),f.x),f.y),mix(mix(h1(i+vec3(0,0,1)),h1(i+vec3(1,0,1)),f.x),mix(h1(i+vec3(0,1,1)),h1(i+1.),f.x),f.y),f.z); }
+float fb(vec3 p){ float s=0.,a=.5; for(int i=0;i<4;i++){ s+=a*ns(p); p=p*2.03+7.1; a*=.5; } return s; }
+mat2 rot(float a){ float c=cos(a),s=sin(a); return mat2(c,-s,s,c); }
+vec3 env(vec3 r,float ro){ vec3 c=mix(vec3(.02,.025,.05),vec3(.12,.15,.24),.5+.5*r.y); c+=vec3(1.,.96,.9)*pow(max(dot(r,uL),0.),mix(190.,3.,ro))*mix(2.4,.6,ro); c+=uA*pow(max(dot(r,vec3(-uL.xy,.35)),0.),mix(12.,2.,ro))*.8; float s=r.x*.8-r.y*.45-sin(uT*.6)*1.3; c+=vec3(.9,.95,1.)*smoothstep(.2,0.,abs(s))*(1.-ro*.7); return c; }
+// two or three metal rings turning around the core like a gyroscope
+vec3 rg(vec3 q,int i){ float k=float(i),t=uT*(.5+.17*k)*(1.+uPow*1.6); q.xy=rot(k*1.05+.5+.25*sin(t*.6+k))*q.xy; q.yz=rot(1.15+(mod(k,2.)<.5?t:-t)*.8+k*.9)*q.yz; return q; }
+float rR(int i){ return 1.18+.13*float(i); }
+float ringD(vec3 q0){ float d=9.; for(int i=0;i<int(uRings);i++){ vec3 q=rg(q0,i); vec2 w=vec2(length(q.xz)-rR(i),q.y); vec2 b=abs(w)-vec2(.012,.03); d=min(d,length(max(b,0.))+min(max(b.x,b.y),0.)-.008); } return d; }
+vec3 inside(vec3 ro,vec3 rd,float b){ // what lives in the ball
+  vec3 c=vec3(0.); float T=uT*(1.+uPow*1.5);
+  if(uKind<.5){ // a caged black hole: burning disk, bent light, drifting nebula
+    for(int i=0;i<7;i++){ vec3 q=ro+rd*(.12+float(i)*.25); if(dot(q,q)>1.) continue; float n=fb(q*2.3+vec3(T*.12,T*.05,0.)); c+=mix(uA,uB,ns(q*1.6+3.))*pow(n,4.2)*.62*(1.-dot(q,q)*.4); } c+=vec3(.9,.92,1.)*step(.9965,h1(floor((ro+rd*.5)*34.)))*.5;
+    vec3 a=ro; vec3 d=rd; float r0=1.; bool hit=false; float dk=0.; vec3 dc=vec3(0.);
+    for(int i=0;i<26;i++){ float r=length(a); if(r<.2){ hit=true; break; } d=normalize(d-a*(.016/(r*r*r))); vec3 n=a+d*.082; vec3 pa=a,pn=n; pa.yz=rot(1.12)*pa.yz; pn.yz=rot(1.12)*pn.yz; pa.xy=rot(.35)*pa.xy; pn.xy=rot(.35)*pn.xy;
+      if(pa.y*pn.y<0.){ vec3 k=mix(pa,pn,pa.y/(pa.y-pn.y)); float rr=length(k.xz),an=atan(k.z,k.x); float g=smoothstep(.25,.31,rr)*smoothstep(.82,.36,rr); float sw=ns(vec3(rr*13.,an*2.+T*2.2/(rr+.15),2.))*.8+.35; vec3 hc=mix(vec3(1.,.86,.66),mix(vec3(1.,.42,.2),uA,smoothstep(.42,.7,rr)),smoothstep(.27,.46,rr)); dc+=hc*g*sw*sw*1.5*(1.-dk)*(1.+.8*sin(an+1.)); dk=min(1.,dk+g*.55); } a=n; if(r>1.05) break; }
+    if(hit) c*=0.; c+=dc; }
+  else if(uKind<1.5){ // a living star
+    vec3 n=ro; vec3 q=n; q.xz=rot(T*.18)*q.xz; vec3 wq=q*3.+vec3(fb(q*2.6+T*.18),fb(q*2.6+9.-T*.15),fb(q*2.6+4.))*1.9; float f=fb(wq+T*.12),g=fb(q*7.+f*3.-T*.3); float m=smoothstep(.22,.78,f*.75+g*.4);
+    c=mix(vec3(.75,.12,.03),vec3(1.,.5,.1),smoothstep(.1,.5,m)); c=mix(c,vec3(1.,.88,.5),smoothstep(.45,.85,m)); c=mix(c,vec3(1.),smoothstep(.85,1.05,m)); c*=.42+m*.95; c*=mix(.4,1.,smoothstep(.3,.42,f)); c+=uB*pow(1.-n.z,2.5)*.4+vec3(1.,.5,.14)*pow(1.-n.z,4.)*1.; }
+  else if(uKind<2.5){ // a quasar: white core, two jets, a teal storm
+    vec3 ax=normalize(vec3(sin(T*.35)*.5,1.,cos(T*.35)*.5)); 
+    for(int i=0;i<16;i++){ vec3 q=ro+rd*(float(i)+.5)*.125; float r2=dot(q,q); if(r2>1.) continue; float h=dot(q,ax),rad=length(q-ax*h); float an=atan(q.z,q.x);
+      float jet=exp(-rad*rad*(190.-120.*abs(h)))*(1.-abs(h)*.5)*(.45+.9*ns(vec3(rad*8.,h*8.-T*6.*sign(h),1.))); float dsk=exp(-h*h*260.)*smoothstep(.1,.18,rad)*smoothstep(.88,.25,rad)*(pow(ns(vec3(rad*10.,an*2.5+T*3./(rad+.2),4.)),2.)*1.5+.1); float neb=pow(fb(q*2.6+vec3(0.,T*.1,0.)),5.);
+      c+=mix(uA,vec3(.8,1.,1.),.6)*jet*.62+mix(uB,uA,smoothstep(.15,.6,rad))*dsk*.85+uA*neb*.22; c+=vec3(1.)*exp(-r2*110.)*.5; } }
+  else if(uKind<3.5){ // holy: a cut crystal with light trapped in it
+    vec3 n=ro; vec3 q=n; q.xz=rot(T*.35)*q.xz; q.xy=rot(.3)*q.xy; vec3 best=vec3(0.); float bd=-1.,sd=-1.; for(int i=0;i<30;i++){ float fi=float(i)+.5,ph=acos(1.-2.*fi/30.),th=10.1664*fi; vec3 k=vec3(cos(th)*sin(ph),cos(ph),sin(th)*sin(ph)); float dd=dot(q,k); if(dd>bd){ sd=bd; bd=dd; best=k; } else if(dd>sd) sd=dd; }
+    vec3 fn=best; fn.xy=rot(-.3)*fn.xy; fn.xz=rot(-T*.35)*fn.xz; float edge=smoothstep(.03,0.,bd-sd); vec3 rf=refract(rd,normalize(mix(n,fn,.85)),.66),rl=reflect(rd,fn); float sp=dot(rf,vec3(.4,.7,-.5))*5.+T*.3; vec3 disp=.5+.5*cos(6.283*(sp*.35+vec3(0.,.33,.67)));
+    float fl=pow(.5+.5*dot(fn,normalize(vec3(sin(T*.5),.6,.7))),3.); c=mix(vec3(.26,.09,.01),vec3(1.,.62,.14),fl)*.62; c+=disp*pow(max(0.,.5+.5*sin(sp*2.6)),4.)*.8; c+=vec3(1.,.95,.8)*pow(max(dot(rl,uL),0.),9.)*1.6; c+=env(rl,.03)*vec3(1.,.9,.7)*.85; c+=vec3(1.,.82,.45)*edge*.55; c+=vec3(1.,.93,.72)*exp(-dot(p,p)*4.5)*(.55+.25*sin(T*2.)); }
+  else { // energy cell: plasma of two colours
+    for(int i=0;i<6;i++){ vec3 q=ro+rd*(.1+float(i)*.3); if(dot(q,q)>1.) continue; q.xz=rot(T*.7+q.y*1.5)*q.xz; float n=fb(q*2.4+T*.25); c+=mix(uA,uB,smoothstep(.35,.65,n))*pow(n,3.)*.95; } c+=mix(uB,vec3(1.),.6)*exp(-dot(p,p)*7.)*.95; }
+  return c; }
+void main(){
+  float r2=dot(p,p),r=sqrt(r2),aa=2./uPx*2.; vec4 col=vec4(0.); float zS=-9.; vec3 rd=vec3(0,0,-1);
+  if(r<1.+aa){ vec3 n=vec3(p,sqrt(max(0.,1.-r2))); zS=n.z; float cov=smoothstep(1.+aa*.5,1.-aa*.5,r); vec3 c;
+    bool solid=(uKind>.5&&uKind<1.5)||(uKind>2.5&&uKind<3.5); vec3 d2=solid?rd:refract(rd,n,.86);
+    c=inside(n,d2,r); float fr=pow(1.-n.z,3.);
+    if(!solid){ c+=env(reflect(rd,n),.04)*(.07+.9*fr); c+=mix(uA,uB,.5+.5*p.y)*pow(1.-n.z,3.5)*.9; c+=vec3(1.)*pow(max(dot(n,normalize(uL+vec3(0,0,1))),0.),1100.)*1.5; c+=uB*pow(max(dot(n,normalize(vec3(-uL.xy,.5))),0.),18.)*.16; }
+    c*=1.+uPow*.7; col=vec4(c,1.)*cov; }
+  float gl=exp(-max(r-1.,0.)*(uKind>.5&&uKind<1.5?2.6:4.2))*step(1.-aa,r); float an=atan(p.y,p.x);
+  if(uKind>.5&&uKind<1.5){ float f=fb(vec3(cos(an)*2.4,sin(an)*2.4,r*1.6-uT*.55)); vec3 k=mix(vec3(1.,.35,.06),vec3(1.,.8,.4),f)*gl*pow(f,2.4)*2.1*smoothstep(1.98,1.25,r); col.rgb+=k*(1.-col.a); }
+  else col.rgb+=mix(uA,uB,.3)*gl*(.16+uPow*.5)*smoothstep(1.98,1.3,r)*(1.-col.a);
+  if(uRings>.5){ vec3 q=vec3(p,2.); float t=0.; bool hit=false; for(int i=0;i<64;i++){ float d=ringD(q); if(d<.004){ hit=true; break; } q.z-=max(d*.92,.004); if(q.z<-1.9) break; }
+    if(hit&&(q.z>zS||r>1.)){ vec2 e=vec2(.004,0.); vec3 n=normalize(vec3(ringD(q+e.xyy)-ringD(q-e.xyy),ringD(q+e.yxy)-ringD(q-e.yxy),ringD(q+e.yyx)-ringD(q-e.yyx)));
+      vec3 mt=uKind>2.5&&uKind<3.5?vec3(1.,.74,.32):uKind>.5&&uKind<1.5?vec3(.95,.6,.34):mix(vec3(.5,.54,.64),uA,.22); float fr=pow(1.-max(n.z,0.),5.); vec3 c=env(reflect(rd,n),.18)*(mt+(1.-mt)*fr)*1.5+mt*max(dot(n,uL),0.)*.42;
+      float gd=9.,ga=0.; for(int i=0;i<int(uRings);i++){ vec3 k=rg(q,i); float dd=abs(length(k.xz)-rR(i))+abs(k.y)*.3; if(dd<gd){ gd=dd; ga=atan(k.z,k.x); c+=0.; float ru=step(.5,fract(ga*3.82))*step(abs(k.y),.014)*smoothstep(.0,.6,.5+.5*sin(ga*3.+uT*2.5)); c+=mix(uB,vec3(1.),.3)*ru*1.2; } }
+      vec3 toC=normalize(-q); c+=mix(uA,uB,.4)*max(dot(n,toC),0.)*.9*(uKind>.5&&uKind<1.5?1.8:1.); c*=mix(.55,1.,smoothstep(-1.3,.4,q.z)); col=vec4(c,1.); } }
+  vec3 c=col.rgb; c=c*(2.51*c+.03)/(c*(2.43*c+.59)+.14); c=pow(clamp(c,0.,1.),vec3(1./1.6)); c=clamp(mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.3),0.,1.); o=vec4(c,clamp(col.a,0.,1.)); }`;
+class R3 {
+  constructor(size, lw) {
+    this.size = size; this.lw = lw; this.ok = false; this.mesh = {}; const c = this.cv = document.createElement('canvas'); c.width = c.height = size;
+    const g = this.g = c.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true, depth: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !window.EH_GL_ANY }); if (!g) return;
+    c.addEventListener('webglcontextlost', e => { e.preventDefault(); this.ok = false; }); c.addEventListener('webglcontextrestored', () => { this.mesh = {}; this.ok = this.init(); });
+    this.ok = this.init();
+  }
+  init() {
+    const g = this.g, P = (v, f) => {
+      const p = g.createProgram(); for (const [t, s] of [[g.VERTEX_SHADER, v], [g.FRAGMENT_SHADER, f]]) { const h = g.createShader(t); g.shaderSource(h, s); g.compileShader(h); if (!g.getShaderParameter(h, g.COMPILE_STATUS)) { console.warn('3D shader', g.getShaderInfoLog(h)); return null; } g.attachShader(p, h); }
+      g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) return null; const u = {}; for (let i = 0, n = g.getProgramParameter(p, g.ACTIVE_UNIFORMS); i < n; i++) { const a = g.getActiveUniform(p, i); u[a.name] = g.getUniformLocation(p, a.name); } return { p, u };
+    };
+    this.S = P(V3S, F3S); this.O = P(V3O, F3O); if (!this.S || !this.O) return false;
+    this.qv = g.createVertexArray(); g.bindVertexArray(this.qv); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
+    return true;
+  }
+  ship(shape, rk) {
+    const key = shape + rk; if (this.mesh[key]) return this.mesh[key];
+    const g = this.g, m = shipMesh(shape, rk, this.lw), v = g.createVertexArray(); g.bindVertexArray(v); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array(m.v), g.STATIC_DRAW);
+    for (const [i, n, o] of [[0, 3, 0], [1, 3, 12], [2, 1, 24]]) { g.enableVertexAttribArray(i); g.vertexAttribPointer(i, n, g.FLOAT, false, 28, o); }
+    return this.mesh[key] = { v, solid: m.solid, n: m.v.length / 7 };
+  }
+  begin(px) { const g = this.g; g.viewport(0, 0, px, px); g.enable(g.SCISSOR_TEST); g.scissor(0, 0, px, px); g.clearColor(0, 0, 0, 0); g.depthMask(true); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); }
+}
+function shipMesh(shape, rk, lw) {
+  const P = SHAPES[shape], n = P.length, out = [], Y = Math.max(...P.map(p => Math.abs(p[1]))), X0 = Math.min(...P.map(p => p[0])), nose = P[0][0], tail = P[n / 2][0];
+  const tri = (a, b, c, m, N) => { let k = N; if (!k) { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], x = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...x) || 1; k = [0, 0, 0].map((_, i) => x.map(q => q / l)); } [a, b, c].forEach((p, i) => out.push(...p, ...k[i], m)); };
+  const quad = (a, b, c, d, m) => { tri(a, b, c, m); tri(a, c, d, m); };
+  // outline moved inward by a constant width: the glowing edge
+  let area = 0; for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n]; area += a[0] * b[1] - a[1] * b[0]; } const sg = Math.sign(area);
+  const inset = d => P.map((p, i) => { const a = P[(i + n - 1) % n], b = P[(i + 1) % n], n1 = [-(p[1] - a[1]), p[0] - a[0]], n2 = [-(b[1] - p[1]), b[0] - p[0]], l1 = Math.hypot(...n1), l2 = Math.hypot(...n2), x = n1[0] / l1 + n2[0] / l2, y = n1[1] / l1 + n2[1] / l2, L = Math.hypot(x, y) || 1, s = d * sg * Math.min(3, 2 / L) / L; return [p[0] + x * s, p[1] + y * s]; });
+  const H = shape === 'needle' ? 4 : shape === 'star' || shape === 'hex' ? 5.6 : 5, zc = y => 1 - 0.55 * Math.abs(y) / Y, I = inset(lw);
+  for (const [up, m1, m2] of [[1, 0, 5], [-0.6, 3, 3]]) {
+    const r0 = P.map(p => [p[0], p[1], 0]), r1 = I.map(p => [p[0], p[1], 0.9 * up]), r2 = I.map(p => [p[0] * 0.88 - 0.4, p[1] * 0.64, (0.9 + H * 0.5 * zc(p[1])) * up]), r3 = I.map(p => [p[0] * 0.7 - 1, p[1] * 0.22, (0.9 + H * 0.92) * up]);
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; quad(r0[i], r0[j], r1[j], r1[i], 1); quad(r1[i], r1[j], r2[j], r2[i], m1); quad(r2[i], r2[j], r3[j], r3[i], i % 2 && rk > 0 ? m2 : m1); }
+    for (let i = 0; i < n / 2; i++) quad(r3[i], r3[i + 1], r3[n - i - 1], r3[(n - i) % n], m1);
+  }
+  const ell = (cx, cy, cz, rx, ry, rz, m) => { const A = 14, B = 7, p = (i, j) => { const a = i / A * TAU, b = j / B * Math.PI / 2, v = [Math.cos(a) * Math.cos(b), Math.sin(a) * Math.cos(b), Math.sin(b)]; const N = [v[0] / rx, v[1] / ry, v[2] / rz], l = Math.hypot(...N); return [[cx + v[0] * rx, cy + v[1] * ry, cz + v[2] * rz], N.map(q => q / l)]; }; for (let i = 0; i < A; i++) for (let j = 0; j < B; j++) { const a = p(i, j), b = p(i + 1, j), c = p(i + 1, j + 1), d = p(i, j + 1); tri(a[0], b[0], c[0], m, [a[1], b[1], c[1]]); tri(a[0], c[0], d[0], m, [a[1], c[1], d[1]]); } };
+  ell(nose * 0.24, 0, 0.9 + H * 0.72, nose * 0.27, shape === 'needle' ? 1.5 : 2.15, 2.1, 2);
+  const cyl = (x0, x1, y, z, r0, r1, m, cap) => { const A = 12; for (let i = 0; i < A; i++) { const a = i / A * TAU, b = (i + 1) / A * TAU, q = (x, r, t) => [x, y + Math.cos(t) * r, z + Math.sin(t) * r], na = [0, Math.cos(a), Math.sin(a)], nb = [0, Math.cos(b), Math.sin(b)]; tri(q(x0, r0, a), q(x0, r0, b), q(x1, r1, b), m, [na, nb, nb]); tri(q(x0, r0, a), q(x1, r1, b), q(x1, r1, a), m, [na, nb, na]); if (cap != null) tri(q(x1, r1 * 0.8, a), q(x1, r1 * 0.8, b), [x1, y, z], cap); } };
+  const ex = Math.max(tail, X0 * 0.72), ey = shape === 'needle' ? 1.7 : Math.min(3.4, Y * 0.3);
+  for (const s of [-1, 1]) { cyl(ex + 4, ex - 0.6, ey * s, 1.5, 1.3, 1.75, 3); cyl(ex - 0.6, ex - 2, ey * s, 1.5, 1.75, 1.35, 3, 4); }
+  const box = (x0, x1, y0, y1, z0, z1, m) => { const p = (x, y, z) => [x, y, z]; quad(p(x0, y0, z1), p(x1, y0, z1), p(x1, y1, z1), p(x0, y1, z1), m); quad(p(x0, y0, z0), p(x1, y0, z0), p(x1, y1, z0), p(x0, y1, z0), m); quad(p(x0, y0, z0), p(x1, y0, z0), p(x1, y0, z1), p(x0, y0, z1), m); quad(p(x0, y1, z0), p(x1, y1, z0), p(x1, y1, z1), p(x0, y1, z1), m); quad(p(x1, y0, z0), p(x1, y1, z0), p(x1, y1, z1), p(x1, y0, z1), m); quad(p(x0, y0, z0), p(x0, y1, z0), p(x0, y1, z1), p(x0, y0, z1), m); };
+  const wi = P.reduce((b, p, i) => p[1] > P[b][1] ? i : b, 0), wx = P[wi][0], wy = Y * 0.7;
+  if (Y > 7) for (const s of [-1, 1]) { cyl(wx - 1, wx + 6.5, wy * s, 1.7, 0.75, 0.5, 3); if (rk > 2) cyl(wx + 6.5, wx + 7.3, wy * s, 1.7, 0.6, 0.45, 1, 1); }
+  if (rk > 1) for (const s of [-1, 1]) { const y = Math.min(Y * 0.42, 5.2) * s, x = X0 + 1.5, a = [x, y, 2], b = [x + 7, y, 2], t1 = [x - 1.5, y + 1.8 * s, 2 + 4.6], t2 = [x + 1.8, y + 1.8 * s, 2 + 4.6]; const o = 0.45 * s; quad(a, b, t2, t1, 5); quad([a[0], a[1] + o, a[2]], [b[0], b[1] + o, b[2]], [t2[0], t2[1] + o, t2[2]], [t1[0], t1[1] + o, t1[2]], 0); quad(b, [b[0], b[1] + o, b[2]], [t2[0], t2[1] + o, t2[2]], t2, 1); quad(t1, t2, [t2[0], t2[1] + o, t2[2]], [t1[0], t1[1] + o, t1[2]], 1); }
+  for (const s of [-1, 1]) box(-6, 0, 6.2 * s, 8.4 * s, 2, 4, 6);
+  const solid = out.length / 7;
+  for (const s of [-1, 1]) cyl(-9, -24, ey * s, 1.5, 1.45, 0.15, 7); // flames: moved to the nozzle and stretched in the shader
+  return { v: out, solid };
+}
+let r3s = null, r3b = null, r3try = false, shipPose = null, r3frame = 0;
+const on3D = () => O('m3d') && gfxTier() < 3;
+function get3D(px) {
+  if (!r3try) { r3try = true; try { r3s = new R3(256, 1.7); r3b = new R3(1024, 1.15); } catch (e) { r3s = r3b = null; } }
+  const r = px <= 256 ? r3s : r3b; return r && r.ok ? r : null;
+}
+const rgb3 = (s, t, i) => { if (s[0] === '#') s = hexRgb(s); else if (!/^\d/.test(s)) s = rgbOf(s, i || 0, t); return s.split(',').map(x => Math.pow(x / 255, 2.2)); };
+const FX3 = { magma: 1, circuit: 2, cloud: 3, rainbow: 4, ghost: 5, hole: 6, corona: 6, vortex: 6 };
+// draws the hull of a ship; c is already moved to the ship. Returns false when 3D is off so the flat version can take over
+function ship3D(c, sk, ang, k, t, pods) {
+  if (!on3D()) return false;
+  const T = c.getTransform(), sc = Math.hypot(T.a, T.b), half = 31 * k, px = Math.min(1024, Math.max(16, Math.ceil(half * 2 * sc))), r = get3D(px); if (!r) return false;
+  const g = r.g, q = r.S, u = q.u, m = r.ship(sk.shape, RRANK[sk.rar] || 0), W_ = shipPose || {}, ro = W_.roll || 0, pi = W_.pitch || 0;
+  r.begin(px); g.useProgram(q.p); g.bindVertexArray(m.v); g.enable(g.DEPTH_TEST); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
+  const ca = Math.cos(ang), sa = Math.sin(ang), cr = Math.cos(ro), sr = Math.sin(ro), cp = Math.cos(pi), sp = Math.sin(pi);
+  // columns of Rz(ang) * Ry(pitch) * Rx(roll)
+  const e = [[cp, 0, -sp], [sp * sr, cr, cp * sr], [sp * cr, -sr, cp * cr]].map(([x, y, z]) => [ca * x - sa * y, sa * x + ca * y, z]);
+  g.uniformMatrix3fv(u.uR, false, [...e[0], ...e[1], ...e[2]]); g.uniform1f(u.uS, 1 / 31); g.uniform1f(u.uPersp, W_.persp || 0);
+  const la = W_.la == null ? -2.2 : W_.la, el = W_.el == null ? 0.75 : W_.el, L = [Math.cos(la) * Math.cos(el), Math.sin(la) * Math.cos(el), Math.sin(el)];
+  g.uniform3fv(u.uL, L); g.uniform3fv(u.uFill, rgb3(sk.fill, t)); g.uniform3fv(u.uA, rgb3(sk.stroke, t, 0)); g.uniform3fv(u.uB, rgb3(sk.stroke, t, 9)); g.uniform3fv(u.uCock, rgb3(sk.cockpit === '#000000' ? '#201008' : sk.cockpit, t)); g.uniform3fv(u.uEng, rgb3(Array.isArray(sk.eng) ? sk.eng[0] : sk.eng, t, 0));
+  g.uniform3fv(u.uKey, W_.key || [1.7, 1.6, 1.5]); g.uniform3fv(u.uRim, W_.rim || [0.35, 0.55, 1]); g.uniform1f(u.uT, t % 1000); g.uniform1f(u.uFx, FX3[sk.fx] || 0); g.uniform1f(u.uPods, pods ? 1 : 0); g.uniform1f(u.uGain, sk.fx ? 1.5 : 0.75); g.uniform1f(u.uFlash, W_.flash || 0);
+  const th = W_.thr == null ? 0.55 : W_.thr; g.uniform1f(u.uThr, Math.max(0.01, th * (0.9 + 0.1 * Math.sin(t * 47))));
+  g.drawArrays(g.TRIANGLES, 0, m.solid); if (th > 0.03) { g.depthMask(false); g.drawArrays(g.TRIANGLES, m.solid, m.n - m.solid); g.depthMask(true); }
+  c.drawImage(r.cv, 0, r.size - px, px, px, -half, -half, half * 2, half * 2); return true;
+}
+const OK3 = { void: 0, stellar: 1, quasar: 2, holy: 3 }, orbCache = new Map();
+// draws an orb around (0, 0). Small ones in the galaxy share one picture per type and frame
+function orb3D(c, r, kind, a, b, t, power, share) {
+  if (!on3D()) return false;
+  const T = c.getTransform(), sc = Math.hypot(T.a, T.b), px = Math.min(1024, Math.max(24, Math.ceil(r * 4 * sc))), key = share && kind + '|' + a + '|' + b + '|' + (px + 7 >> 3);
+  if (share) { const h = orbCache.get(key); if (h && h.f === rtime) { c.drawImage(h.c, -r * 2, -r * 2, r * 4, r * 4); return true; } }
+  const R = get3D(px); if (!R) return false; const g = R.g, q = R.O, u = q.u;
+  R.begin(px); g.useProgram(q.p); g.bindVertexArray(R.qv); g.disable(g.DEPTH_TEST); g.disable(g.BLEND);
+  const la = 2.3 + Math.sin(t * 0.5) * 0.7; g.uniform3fv(u.uL, [Math.cos(la) * 0.72, Math.sin(la) * 0.72, 0.69]); g.uniform3fv(u.uA, rgb3(a, t)); g.uniform3fv(u.uB, rgb3(b, t));
+  g.uniform1f(u.uT, t % 1000); g.uniform1f(u.uKind, OK3[kind] ?? 4); g.uniform1f(u.uPow, power || 0); g.uniform1f(u.uPx, px); g.uniform1f(u.uRings, share ? 1 : kind === 'void' ? 2 : 3);
+  g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+  if (share) { let h = orbCache.get(key); if (!h) { if (orbCache.size > 24) orbCache.clear(); h = { c: document.createElement('canvas') }; h.x = h.c.getContext('2d'); orbCache.set(key, h); } if (h.c.width !== px) h.c.width = h.c.height = px; h.x.globalCompositeOperation = 'copy'; h.x.drawImage(R.cv, 0, R.size - px, px, px, 0, 0, px, px); h.f = rtime; c.drawImage(h.c, -r * 2, -r * 2, r * 4, r * 4); }
+  else c.drawImage(R.cv, 0, R.size - px, px, px, -r * 2, -r * 2, r * 4, r * 4);
+  return true;
+}
 function drawShipModel(c, sk, x, y, ang, k, t, pods) {
   const stroke = cssOf(sk.stroke, t);
   c.save(); c.translate(x, y);
+  // rings and wings lie in the plane of the ship, so they turn with it
+  const M0 = c.getTransform(); if (shipPose && shipPose.roll && on3D() && /halo|vortex|shield|glitch|wings/.test(sk.fx || '')) { const q = Math.cos(shipPose.roll); c.rotate(ang); c.scale(1, Math.sign(q || 1) * Math.max(0.12, Math.abs(q))); c.rotate(-ang); }
   if (sk.fx === 'hole') {
     c.save(); c.rotate(-0.5); c.scale(1, 0.36);
     c.strokeStyle = 'rgba(255,170,90,0.35)'; c.lineWidth = 7 * k; c.beginPath(); c.arc(0, 0, 24 * k, Math.PI, TAU); c.stroke();
@@ -1160,6 +1351,8 @@ function drawShipModel(c, sk, x, y, ang, k, t, pods) {
     }
   }
   if (sk.fx === 'ghost') c.globalAlpha *= 0.72 + 0.22 * Math.sin(t * 7);
+  c.save(); c.setTransform(M0); const solid = ship3D(c, sk, ang, k, t, pods); c.restore();
+  if (!solid) {
   c.fillStyle = sk.fill; c.strokeStyle = stroke; c.lineWidth = 2; c.lineJoin = 'round';
   hullPath(c, sk.shape, k); c.fill(); c.stroke();
   if (sk.fx) {
@@ -1177,6 +1370,7 @@ function drawShipModel(c, sk, x, y, ang, k, t, pods) {
   if (pods) { c.fillStyle = '#ffb070'; c.fillRect(-6 * k, 6 * k, 6 * k, 2.5 * k); c.fillRect(-6 * k, -8.5 * k, 6 * k, 2.5 * k); }
   if (sk.fx === 'hole' || sk.fx === 'corona') { c.strokeStyle = sk.fx === 'corona' ? '#ffb070' : '#fff'; c.lineWidth = 1.4; c.fillStyle = '#000'; c.beginPath(); c.arc(4 * k, 0, 3.2 * k, 0, TAU); c.fill(); c.stroke(); }
   else { c.fillStyle = sk.cockpit; c.beginPath(); c.arc(5 * k, 0, (sk.fx ? 2.4 : 2) * k, 0, TAU); c.fill(); }
+  }
   c.restore();
   if (sk.fx === 'halo') {
     const hx = -Math.cos(ang) * 6 * k, hy = -Math.sin(ang) * 6 * k;
@@ -1416,7 +1610,8 @@ function holyHalo(c, x, y, r, t) {
 function drawOrbK(c, x, y, r, k, t, power = 0) {
   const o = ORBS[k] || ORBS.void;
   if (k === 'holy') holyRays(c, x, y, r, t);
-  drawOrb(c, x, y, r, o.col, o.col2, t, power);
+  c.save(); c.translate(x, y); const solid = orb3D(c, r, ORBS[k] ? k : 'void', o.col, o.col2, t, power); c.restore();
+  if (!solid) drawOrb(c, x, y, r, o.col, o.col2, t, power);
   if (k === 'holy') holyHalo(c, x, y, r, t);
 }
 const orbCount = () => (save.orbs ? (save.orbs.void || 0) + (save.orbs.stellar || 0) + (save.orbs.quasar || 0) + (save.orbs.holy || 0) : 0);
@@ -2769,7 +2964,7 @@ function drawThumbs(root) {
   document.querySelectorAll(root + ' canvas.sth').forEach(cvs => {
     const d = Math.min(2, window.devicePixelRatio || 1), w = cvs.clientWidth || 40, hh = cvs.clientHeight || 40, z = w / 40; if (cvs.width !== Math.round(w * d)) { cvs.width = Math.round(w * d); cvs.height = Math.round(hh * d); }
     const c = cvs.getContext('2d'); c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, hh);
-    if (cvs.dataset.s) { const sk = SKINS.find(x => x.id === cvs.dataset.s); if (sk) drawShipModel(c, sk, w / 2, hh / 2 + z, -Math.PI / 2, 0.95 * z, t, false); }
+    if (cvs.dataset.s) { const sk = SKINS.find(x => x.id === cvs.dataset.s); if (sk) { shipPose = { roll: 0.42, persp: 0.005, thr: 0.35 }; drawShipModel(c, sk, w / 2, hh / 2 + z, -Math.PI / 2, 0.95 * z, t, false); shipPose = null; } }
     else { const bs = BSKINS.find(x => x.id === cvs.dataset.b); if (bs) { c.globalCompositeOperation = 'lighter'; drawBullet(c, bs, { x: w / 2, y: hh / 2 - 2 * z, vx: 0, vy: -500, seed: 7 }, t, 1.6 * z); } }
   });
 }
@@ -3194,7 +3389,7 @@ function pvSkin(c, dt) {
   c.globalCompositeOperation = 'lighter';
   for (let i = pv.shots.length - 1; i >= 0; i--) { const b = pv.shots[i]; b.x += b.vx * dt; b.y += b.vy * dt; if (b.x < -20 || b.x > w + 20 || b.y < -20 || b.y > h + 20) { pv.shots.splice(i, 1); continue; } drawBullet(c, pv.bs, b, t, 1.2); }
   c.globalCompositeOperation = 'source-over';
-  drawShipModel(c, sk, x, y, ang, 1.7, t, false);
+  shipPose = { roll: Math.sin(t * 1.6) * 0.8, persp: 0.006, thr: 0.9 }; drawShipModel(c, sk, x, y, ang, 1.7, t, false); shipPose = null;
 }
 let gBurst = 0, gAim = null, gAimT = 0;
 function garageShoot(n, tx, ty) { gBurst = Math.min(12, gBurst + n); gAim = tx != null ? { x: tx, y: ty } : null; gAimT = 1.4; }
@@ -3222,7 +3417,8 @@ function pvIdle(c, dt) {
   const ba = (pv.ang == null ? -Math.PI / 2 : pv.ang) + Math.PI;
   if (Math.random() < 0.8) pv.parts.push({ x: cx + Math.cos(ba) * 20 + rand(-3, 3), y: cy + bob + Math.sin(ba) * 20, vx: Math.cos(ba) * rand(50, 90) + rand(-8, 8), vy: Math.sin(ba) * rand(50, 90), life: rand(0.3, 0.6), col: rgbOf(sk.trail, (t * 20) | 0, t) });
   if (sk.px && Math.random() < 0.5) pv.parts.push({ x: cx + rand(-8, 8), y: cy + 18 + bob, vx: rand(-20, 20), vy: rand(30, 70), life: 0.5, col: sk.px[Math.random() * sk.px.length | 0] });
-  drawShipModel(c, sk, cx, cy + bob, pv.ang, pv.auto ? 2.1 : 2.7, t, false);
+  shipPose = { roll: Math.sin(t * 0.7) * 1.05 + clamp(da * 0.6, -0.5, 0.5), pitch: Math.sin(t * 0.43) * 0.16, persp: 0.007, la: -1.9 + Math.sin(t * 0.37) * 1.1, el: 0.6, thr: 0.5 + 0.12 * Math.sin(t * 2.3) + (gBurst > 0 ? 0.3 : 0) };
+  drawShipModel(c, sk, cx, cy + bob, pv.ang, pv.auto ? 2.1 : 2.7, t, false); shipPose = null;
 }
 // the garage stands on a polished showroom floor: everything above the line is mirrored below it
 const pvR = document.createElement('canvas'), pvRx = pvR.getContext('2d');
@@ -3564,14 +3760,15 @@ function drawCrOrb(c, x, y, R, sx, sy, o, col, t, power, crack, cracks) {
   const g = c.createRadialGradient(0, 0, R * 0.6, 0, 0, R * 2.4);
   g.addColorStop(0, `rgba(${col},${0.3 + power * 0.4})`); g.addColorStop(1, `rgba(${col},0)`);
   c.fillStyle = g; c.beginPath(); c.arc(0, 0, R * 2.4, 0, TAU); c.fill();
+  const okey = Object.keys(ORBS).find(q => ORBS[q] === o) || 'void', solid = orb3D(c, R, okey, o.col, o.col2, t, power);
   const g2 = c.createRadialGradient(-R * 0.32, -R * 0.36, R * 0.08, 0, 0, R);
   g2.addColorStop(0, '#fff'); g2.addColorStop(0.22, `rgb(${o.col2})`); g2.addColorStop(0.72, `rgb(${o.col})`); g2.addColorStop(1, 'rgb(10,6,30)');
-  c.fillStyle = g2; c.beginPath(); c.arc(0, 0, R, 0, TAU); c.fill();
+  if (!solid) { c.fillStyle = g2; c.beginPath(); c.arc(0, 0, R, 0, TAU); c.fill(); }
   c.save(); c.beginPath(); c.arc(0, 0, R, 0, TAU); c.clip();
   c.strokeStyle = 'rgba(255,255,255,.42)'; c.lineWidth = Math.max(1, R * 0.04);
-  for (let i = 0; i < 3; i++) { c.beginPath(); c.ellipse(0, 0, R * (0.9 - i * 0.2), R * 0.28, t * (0.8 + i * 0.5) * (1 + power * 2) + i, 0, TAU); c.stroke(); }
+  if (!solid) for (let i = 0; i < 3; i++) { c.beginPath(); c.ellipse(0, 0, R * (0.9 - i * 0.2), R * 0.28, t * (0.8 + i * 0.5) * (1 + power * 2) + i, 0, TAU); c.stroke(); }
   c.globalCompositeOperation = 'lighter';
-  const tg = c.createRadialGradient(0, 0, 0, 0, 0, R); tg.addColorStop(0, `rgba(${col},${0.12 + power * 0.3})`); tg.addColorStop(1, `rgba(${col},${0.3 + power * 0.2})`);
+  const tg = c.createRadialGradient(0, 0, 0, 0, 0, R); tg.addColorStop(0, `rgba(${col},${(solid ? 0 : 0.12) + power * 0.3})`); tg.addColorStop(1, `rgba(${col},${(solid ? 0.05 : 0.3) + power * 0.2})`);
   c.fillStyle = tg; c.fillRect(-R, -R, R * 2, R * 2);
   if (crack > 0.01) {
     c.lineJoin = 'round'; c.lineCap = 'round';
@@ -3584,7 +3781,7 @@ function drawCrOrb(c, x, y, R, sx, sy, o, col, t, power, crack, cracks) {
     }
   }
   c.restore();
-  c.strokeStyle = `rgba(${col},.95)`; c.lineWidth = Math.max(1.5, R * 0.05); c.beginPath(); c.arc(0, 0, R, 0, TAU); c.stroke();
+  if (!solid) { c.strokeStyle = `rgba(${col},.95)`; c.lineWidth = Math.max(1.5, R * 0.05); c.beginPath(); c.arc(0, 0, R, 0, TAU); c.stroke(); }
   c.globalCompositeOperation = 'lighter';
   for (let i = 0; i < 6; i++) { const an = t * (1.1 + power * 2) + i / 6 * TAU, dd = R * (1.32 + 0.08 * Math.sin(t * 3 + i)); c.fillStyle = `rgba(${i % 2 ? col : '255,255,255'},${0.55 + 0.4 * Math.sin(t * 5 + i)})`; c.beginPath(); c.arc(Math.cos(an) * dd, Math.sin(an) * dd * 0.78, Math.max(1.2, R * 0.035), 0, TAU); c.fill(); }
   if (o === ORBS.holy) { c.globalCompositeOperation = 'source-over'; holyHalo(c, 0, 0, R, t); }
@@ -3613,7 +3810,7 @@ function crReveal(c, cx, cy, R, t, W, H, dt) {
   const rate = { common: 0.3, rare: 0.5, epic: 0.8, legendary: 1.2, mythic: 1.8 }[cr.res.rar] || 0.5;
   if (Math.random() < rate * 0.5) cr.parts.push({ x: cx + rand(-R * 1.6, R * 1.6), y: cy + R * rand(0.6, 1.4), vx: rand(-10, 10), vy: -rand(30, 80) * R / 80, life: rand(1, 1.8), max: 1.8, col: myth ? hsl2rgb(Math.random(), 1, 0.65) : (Math.random() < 0.4 ? '255,255,255' : col), w: rand(1.2, 2.2) });
   const sc = Math.max(0.01, e);
-  if (cr.res.type === 'ship') drawShipModel(c, it, cx, cy + Math.sin(t * 2) * R * 0.05, -Math.PI / 2 + Math.sin(t * 1.3) * 0.08, R / 23 * sc, t, false);
+  if (cr.res.type === 'ship') { shipPose = { roll: t * 1.15 % TAU, pitch: Math.sin(t * 0.8) * 0.14, persp: 0.007, la: -1.9 + Math.sin(t * 0.6), el: 0.6, thr: 0.6, rim: rgb3(col, 0).map(v => v * 1.6) }; drawShipModel(c, it, cx, cy + Math.sin(t * 2) * R * 0.05, -Math.PI / 2 + Math.sin(t * 1.3) * 0.08, R / 23 * sc, t, false); shipPose = null; }
   else {
     // the new bullets streaming out of the ship you fly now
     const k = R / 40, sy = cy + R * 0.95;
@@ -3827,7 +4024,7 @@ function openProfile() {
 function profSum() { $('pSum').innerHTML = `◆ ${fmt(save.dust)} <small>${Math.min(NS, save.unlocked - 1)}/${NS} SECTORS</small>`; }
 $('pilotBtn').onclick = () => { audio(); sfx.ui(); openProfile(); };
 function renderSettings() {
-  const cur = { look: save.look ? 'on' : 'off', cam: save.cam === 'fixed' ? 'fixed' : 'follow', snd: muted ? 'off' : 'on', gfx: save.gfx || 'auto', fps: O('fps') ? 'on' : 'off', pbr: O('pbr') ? 'on' : 'off', clook: O('look'), bars: O('bars') ? 'on' : 'off', vib: O('vib') ? 'on' : 'off' };
+  const cur = { look: save.look ? 'on' : 'off', cam: save.cam === 'fixed' ? 'fixed' : 'follow', snd: muted ? 'off' : 'on', gfx: save.gfx || 'auto', fps: O('fps') ? 'on' : 'off', pbr: O('pbr') ? 'on' : 'off', clook: O('look'), m3d: O('m3d') ? 'on' : 'off', bars: O('bars') ? 'on' : 'off', vib: O('vib') ? 'on' : 'off' };
   document.querySelectorAll('#settings .opts').forEach(g => g.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === cur[g.dataset.set])));
   document.querySelectorAll('#settings .sl').forEach(l => slSync(l, O(l.dataset.sl)));
   const tab = O('tab');
@@ -3873,6 +4070,7 @@ $('settings').addEventListener('click', e => {
   if (k === 'fps') save.opt.fps = v === 'on';
   if (k === 'pbr') save.opt.pbr = v === 'on';
   if (k === 'clook') save.opt.look = v;
+  if (k === 'm3d') save.opt.m3d = v === 'on';
   if (k === 'bars') save.opt.bars = v === 'on';
   if (k === 'vib') { save.opt.vib = v === 'on'; if (v === 'on') buzz(40); }
   if (k === 'gfx') { save.gfx = v; gfxNoUp = false; resize(); }
@@ -5418,7 +5616,8 @@ function drawHoles() {
     const T = OTYPE[o.t] || OTYPE.a, r = T.r * U * (1 + 0.08 * Math.sin(time * 3 + o.ph)), fade = o.life != null && o.life < 8 ? (Math.sin(time * 14) > 0 ? 1 : 0.35) : 1;
     ctx.save(); ctx.globalAlpha *= fade;
     ctx.strokeStyle = `rgba(${T.ring},${0.3 + 0.3 * Math.sin(time * 4 + o.ph)})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(o.x, o.y, r * 2.4, 0, TAU); ctx.stroke();
-    drawOrb(ctx, o.x, o.y, r, T.c, T.c2, time + o.ph);
+    ctx.save(); ctx.translate(o.x, o.y); const solid = orb3D(ctx, r, 'cell', T.c, T.c2, time, 0, true); ctx.restore();
+    if (!solid) drawOrb(ctx, o.x, o.y, r, T.c, T.c2, time + o.ph);
     ctx.restore();
   }
   const SZ = owSafeR(), cd = Math.hypot(camX, camY);
@@ -6022,7 +6221,7 @@ function mpDraw() {
   for (const k in mp.peers) {
     const P = mp.peers[k]; if (!P.alive || Math.abs(P.x - camX) > W / 2 + 80 || Math.abs(P.y - camY) > H / 2 + 80) continue;
     if (P.safe) drawAura(P.x, P.y, 1, '200,150,255');
-    drawShipModel(ctx, P.sk || SKINS[0], P.x, P.y, P.ang, U, rtime, false);
+    shipPose = flyPose(P); drawShipModel(ctx, P.sk || SKINS[0], P.x, P.y, P.ang, U, rtime, false); shipPose = null;
     if (P.php < PVPHP) { const w = 34 * U; ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(P.x - w / 2, P.y + 20 * U, w, 3.5 * U); ctx.fillStyle = 'rgb(255,110,110)'; ctx.fillRect(P.x - w / 2, P.y + 20 * U, w * clamp(P.php / PVPHP, 0, 1), 3.5 * U); }
     ctx.font = `700 ${Math.round(12 * Math.max(1, U))}px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillText(P.n, P.x + 1, P.y - 30 * U + 1);
@@ -7090,12 +7289,22 @@ function astFx(a, c, s, under) {
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(a.x, a.y, a.R * 1.6, 0, TAU); ctx.fill();
   }
 }
+// lean into turns; the light comes from the nearest black hole
+function flyPose(o) {
+  if (o._rt !== rtime) {
+    const dt = clamp(rtime - (o._rt == null ? rtime : o._rt), 0.001, 0.1); let d = o.ang - (o._ra == null ? o.ang : o._ra); d = Math.atan2(Math.sin(d), Math.cos(d));
+    const side = (-Math.sin(o.ang) * (o.vx || 0) + Math.cos(o.ang) * (o.vy || 0)) / (420 * U), want = clamp(d / dt * 0.11 + side * 0.35, -0.95, 0.95);
+    o._r3 = lerp(o._r3 || 0, want, Math.min(1, dt * 9)); o._ra = o.ang; o._rt = rtime;
+  }
+  const lx = lensX + camX - W / 2, ly = lensY + camY - H / 2;
+  return { roll: o._r3, la: Math.atan2(ly - o.y, lx - o.x), el: 0.55, thr: o.thr == null ? 0.6 : 0.12 + 0.95 * o.thr, rim: rgb3(TH.glow[0], 0).map(v => v * 1.1 + 0.05) };
+}
 function drawShip() {
   const s = ship, k = U;
   if (pw.defl > 0) { defA += 0.05; ctx.save(); ctx.lineCap = 'round'; const fl = pw.defl < 2 && Math.floor(rtime * 8) % 2; for (let i = 0; i < 3; i++) { const a = defA + i * TAU / 3; ctx.strokeStyle = `rgba(${PICK.defl.c},${fl ? 0.15 : 0.35})`; ctx.lineWidth = 8 * k; ctx.beginPath(); ctx.arc(s.x, s.y, 36 * k, a - 0.65, a + 0.65); ctx.stroke(); ctx.strokeStyle = `rgba(230,250,255,${fl ? 0.3 : 0.9})`; ctx.lineWidth = 2 * k; ctx.beginPath(); ctx.arc(s.x, s.y, 36 * k, a - 0.65, a + 0.65); ctx.stroke(); } ctx.restore(); }
   ctx.save();
   if (s.inv > 0.45 && Math.floor(rtime * 16) % 2) ctx.globalAlpha = 0.35;
-  drawShipModel(ctx, SK(), s.x, s.y, s.ang, k, rtime, S.missiles > 0);
+  shipPose = flyPose(s); drawShipModel(ctx, SK(), s.x, s.y, s.ang, k, rtime, S.missiles > 0); shipPose = null;
   ctx.restore();
   for (let i = 0; i < pw.shield; i++) {
     ctx.strokeStyle = `rgba(100,255,160,${0.45 + 0.25 * Math.sin(rtime * 6 + i)})`; ctx.lineWidth = 1.6;
