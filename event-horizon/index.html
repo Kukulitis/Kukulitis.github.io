@@ -663,7 +663,7 @@ body:not(.touch) .srow2.to{display:none}
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Gravitational lensing</b><small>Black holes bend the space behind them. Off on Fast quality.</small></div><label class="sl" data-sl="lens" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="lens"><output></output></label></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="bolt"></i></div><div class="stx"><b>Dynamic lights</b><small>Shots, explosions and engines light up asteroids and ships. Off on Fast quality.</small></div><label class="sl" data-sl="dyn" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="dyn"><output></output></label></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="bolt"></i></div><div class="stx"><b>Light rays</b><small>Beams and shadows in the dust around black holes. Off on Fast quality.</small></div><label class="sl" data-sl="vol" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="vol"><output></output></label></div>
-<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>3D ships and orbs</b><small>Real lit 3D models. Flat uses the old drawn look.</small></div><div class="opts sopt" data-set="m3d"><button data-v="on">3D</button><button data-v="off">Flat</button></div></div>
+<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>3D ships, enemies and orbs</b><small>Real lit 3D models. Flat uses the old drawn look.</small></div><div class="opts sopt" data-set="m3d"><button data-v="on">3D</button><button data-v="off">Flat</button></div></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Asteroid surfaces</b><small>PBR lights rock, metal, ice and glass like real materials. Fast quality always uses Simple.</small></div><div class="opts sopt" data-set="pbr"><button data-v="on">PBR</button><button data-v="off">Simple</button></div></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Ambient occlusion</b><small>Soft contact shadows under objects and where they come close together.</small></div><label class="sl" data-sl="ao" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="ao"><output></output></label></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Background asteroids</b><small>The drifting field behind the arena. It is scenery only, you cannot hit it.</small></div><label class="sl" data-sl="bgd" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="bgd"><output></output></label></div>
@@ -808,7 +808,7 @@ body:not(.touch) .srow2.to{display:none}
 <script>
 'use strict';
 // Versioning: next version -> next whole number (4.00), sub version -> +0.01 (3.01)
-const VERSION = '4.67';
+const VERSION = '4.68';
 const TAU = Math.PI * 2;
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
@@ -1122,11 +1122,11 @@ function hullPath(c, shape, k) { const p = SHAPES[shape]; c.beginPath(); c.moveT
 // 2D scene, so ships and orbs are real lit 3D models while everything around them stays as it was.
 const V3S = `#version 300 es
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in float aM;
-uniform mat3 uR; uniform float uS, uPersp, uThr; out vec3 vN, vO, vW; flat out float vM;
-void main(){ vec3 p=aP; if(aM>6.5) p.x = -9. + (p.x+9.)*uThr; vO=p; vec3 w=uR*p; vN=uR*aN; vW=w; vM=aM; gl_Position=vec4(w.x*uS,-w.y*uS,-w.z*.012,1.-w.z*uPersp); }`;
+uniform mat3 uR,uG; uniform vec3 uGo; uniform float uS, uPersp, uThr; out vec3 vN, vO, vW; flat out float vM;
+void main(){ vec3 p=aP; if(aM>6.5) p.x = -9. + (p.x+9.)*uThr; vO=p; vec3 w=uR*(uG*p+uGo); vN=uR*(uG*aN); vW=w; vM=aM; gl_Position=vec4(w.x*uS,-w.y*uS,-w.z*.012,1.-w.z*uPersp); }`;
 const F3S = `#version 300 es
 precision highp float; in vec3 vN, vO, vW; flat in float vM; out vec4 o;
-uniform vec3 uFill,uA,uB,uCock,uEng,uKey,uRim,uL; uniform float uT,uFx,uPods,uGain,uFlash,uThr; uniform vec3 uDL[3],uDC[3];
+uniform vec3 uFill,uA,uB,uCock,uEng,uKey,uRim,uL; uniform float uT,uFx,uPods,uGain,uFlash,uThr; uniform vec3 uDL[3],uDC[3]; uniform float uUnit;
 float h1(vec3 p){ p=fract(p*.3183+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
 float ns(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(h1(i),h1(i+vec3(1,0,0)),f.x),mix(h1(i+vec3(0,1,0)),h1(i+vec3(1,1,0)),f.x),f.y),mix(mix(h1(i+vec3(0,0,1)),h1(i+vec3(1,0,1)),f.x),mix(h1(i+vec3(0,1,1)),h1(i+1.),f.x),f.y),f.z); }
 float fb(vec3 p){ return ns(p)*.55+ns(p*2.1)*.28+ns(p*4.3)*.17; }
@@ -1146,10 +1146,10 @@ void main(){
     float lum=dot(uFill,vec3(.3,.59,.11)); vec3 body=mix(vec3(.026,.030,.038),uFill+vec3(.006),.4)+neon*.012; alb=body; ro=.42; me=.55;
     if(vM>4.5){ alb=body*1.9+.006; ro=.36; }
     // a few long, deliberate seams instead of a grid
-    float ay=abs(vO.y),w=fwidth(vO.x)*.9+.03,sx=min(abs(vO.x-6.5),min(abs(vO.x+1.5),abs(vO.x+7.))); alb*=1.-.55*smoothstep(w+.05,w*.2,sx)*step(.5,vO.z);
+    float ay=abs(vO.y),w=fwidth(vO.x)*.9+.03,sx=min(abs(vO.x-6.5),min(abs(vO.x+1.5),abs(vO.x+7.))); alb*=1.-.55*smoothstep(w+.05,w*.2,sx)*step(.5,vO.z)*(1.-uUnit);
     alb*=.95+.1*h1(vec3(floor((vO.x+1.5)/5.5),floor(ay*.22),1.)); 
     // one painted stripe along the spine
-    float st=smoothstep(.12+fwidth(ay),.12,abs(ay-1.15-.05*(8.-vO.x)))*step(vO.x,3.5)*step(-7.,vO.x)*step(2.,vO.z); alb=mix(alb,neon*.55,st*.85); em+=neon*st*.1;
+    float st=smoothstep(.12+fwidth(ay),.12,abs(ay-1.15-.05*(8.-vO.x)))*step(vO.x,3.5)*step(-7.,vO.x)*step(2.,vO.z)*(1.-uUnit); alb=mix(alb,neon*.55,st*.85); em+=neon*st*.1;
     if(uFx>.5&&uFx<1.5){ float m=abs(fb(vO*.34+vec3(0,0,uT*.12))-.47),k=smoothstep(.035,0.,m); em+=mix(vec3(.9,.12,.015),vec3(1.,.5,.14),smoothstep(.015,0.,m))*k*(.85+.2*sin(uT*1.6+vO.x*.4)); me=.2; ro=.6; }
     else if(uFx>1.5&&uFx<2.5){ vec2 q=vec2(vO.x*.5,abs(vO.y)*.6),qf=fract(q); float tr=max(smoothstep(.12,0.,abs(qf.y-.5))*step(.35,h1(vec3(floor(q.y),2.,1.))),smoothstep(.12,0.,abs(qf.x-.5))*step(.62,h1(vec3(floor(q),4.)))); em+=neon*tr*(.1+.75*smoothstep(.8,1.,fract(q.x*.16-uT*.4+floor(q.y)*.3))); }
     else if(uFx>2.5&&uFx<3.5){ float c=fb(vO*.16+vec3(uT*.12,0,uT*.08)); em+=mix(uA,uB,ns(vO*.1+uT*.1))*pow(c,4.)*1.5; em+=vec3(step(.993,h1(floor(vO*2.6))))*.5; }
@@ -1159,7 +1159,7 @@ void main(){
   } else if(vM<1.5){ em=neon*uGain*1.05; alb=vec3(0.); ro=.5; }
   else if(vM<2.5){ alb=vec3(.008,.01,.014); em=mix(vec3(.4,.5,.6),neon,.35)*pow(1.-N.z,3.)*.22; me=.0; ro=.06; if(uFx>5.5){ em=neon*pow(1.-N.z,3.)*1.6; } }
   else if(vM<3.5){ alb=vec3(.05,.055,.065); me=.85; ro=.42; }
-  else if(vM<4.5){ em=mix(uEng,vec3(1.),.3)*(.35+1.2*uThr); }
+  else if(vM<4.5){ em=uUnit>.5?mix(uEng*1.25,uEng*.5+vec3(.75),smoothstep(.8,1.,N.z)*(.35+.3*uThr))*(.3+.85*uThr):mix(uEng,vec3(1.),.3)*(.35+1.2*uThr); if(uUnit>.5) alb*=.0; }
   else if(vM<6.5&&vM>5.5){ alb=vec3(.06,.065,.075); em=vec3(1.,.45,.12)*step(-.9,vO.x)*.8; me=.8; }
   float nl=max(dot(N,uL),0.); vec3 H=normalize(uL+V); float a=ro*ro,a2=a*a,nh=max(dot(N,H),0.),d=nh*nh*(a2-1.)+1.; float D=a2/(3.1416*d*d+1e-4);
   vec3 f0=mix(vec3(.04),alb,me); if(vM>1.5&&vM<2.5) f0=vec3(.12); vec3 F=f0+(1.-f0)*pow(1.-max(N.z,0.),5.);
@@ -1246,7 +1246,7 @@ class R3 {
     for (const [i, n, o] of [[0, 3, 0], [1, 3, 12], [2, 1, 24]]) { g.enableVertexAttribArray(i); g.vertexAttribPointer(i, n, g.FLOAT, false, 28, o); }
     return this.mesh[key] = { v, solid: m.solid, n: m.v.length / 7 };
   }
-  begin(px) { const g = this.g; g.viewport(0, 0, px, px); g.enable(g.SCISSOR_TEST); g.scissor(0, 0, px, px); g.clearColor(0, 0, 0, 0); g.depthMask(true); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); }
+  begin(px) { const g = this.g; g.viewport(0, 0, px, px); g.enable(g.SCISSOR_TEST); g.scissor(0, 0, px + 2, px + 2); g.clearColor(0, 0, 0, 0); g.depthMask(true); g.clear(g.COLOR_BUFFER_BIT | g.DEPTH_BUFFER_BIT); }
 }
 function shipMesh(shape, rk, lw) {
   const P = SHAPES[shape], n = P.length, out = [], Y = Math.max(...P.map(p => Math.abs(p[1]))), X0 = Math.min(...P.map(p => p[0])), nose = P[0][0], tail = P[n / 2][0];
@@ -1292,6 +1292,7 @@ function ship3D(c, sk, ang, k, t, pods) {
   const ca = Math.cos(ang), sa = Math.sin(ang), cr = Math.cos(ro), sr = Math.sin(ro), cp = Math.cos(pi), sp = Math.sin(pi);
   // columns of Rz(ang) * Ry(pitch) * Rx(roll)
   const e = [[cp, 0, -sp], [sp * sr, cr, cp * sr], [sp * cr, -sr, cp * cr]].map(([x, y, z]) => [ca * x - sa * y, sa * x + ca * y, z]);
+  g.uniformMatrix3fv(u.uG, false, I3); g.uniform3f(u.uGo, 0, 0, 0); g.uniform1f(u.uUnit, 0);
   g.uniformMatrix3fv(u.uR, false, [...e[0], ...e[1], ...e[2]]); g.uniform1f(u.uS, 1 / 31); g.uniform1f(u.uPersp, W_.persp || 0);
   const la = W_.la == null ? -2.2 : W_.la, el = W_.el == null ? 0.75 : W_.el, L = [Math.cos(la) * Math.cos(el), Math.sin(la) * Math.cos(el), Math.sin(el)];
   g.uniform3fv(u.uL, L); g.uniform3fv(u.uFill, rgb3(sk.fill, t)); g.uniform3fv(u.uA, rgb3(sk.stroke, t, 0)); g.uniform3fv(u.uB, rgb3(sk.stroke, t, 9)); g.uniform3fv(u.uCock, rgb3(sk.cockpit === '#000000' ? '#201008' : sk.cockpit, t)); g.uniform3fv(u.uEng, rgb3(Array.isArray(sk.eng) ? sk.eng[0] : sk.eng, t, 0));
@@ -1393,6 +1394,113 @@ function drawLens() {
     g.disable(g.BLEND); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(L.c, 0, 0, n, n, X, Y, D, D); ctx.restore();
   }
+}
+// ================= 3D DRONES AND BOSSES (V4.68) =================
+// every machine is a list of parts. A part is a mesh made once from the kit below, plus a function that says where it
+// sits right now, so turrets turn, legs walk and rings spin while the shapes themselves stay on the graphics card.
+function insetPoly(P, d) { const n = P.length; let A = 0; for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n]; A += a[0] * b[1] - a[1] * b[0]; } const sg = Math.sign(A); return P.map((p, i) => { const a = P[(i + n - 1) % n], b = P[(i + 1) % n], n1 = [-(p[1] - a[1]), p[0] - a[0]], n2 = [-(b[1] - p[1]), b[0] - p[0]], l1 = Math.hypot(...n1) || 1, l2 = Math.hypot(...n2) || 1, x = n1[0] / l1 + n2[0] / l2, y = n1[1] / l1 + n2[1] / l2, L = Math.hypot(x, y) || 1, s = d * sg * Math.min(2.4, 2 / L) / L; return [p[0] + x * s, p[1] + y * s]; }); }
+// materials: 0 hull, 1 glowing edge, 2 black glass, 3 dark metal, 4 light, 5 lighter plate
+function Kit(e) {
+  const out = [], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cr = (u, w) => [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], nr = v => { const l = Math.hypot(...v) || 1; return v.map(q => q / l); };
+  const K = {
+    out, tri(a, b, c, m, N) { const k = N || Array(3).fill(nr(cr(sub(b, a), sub(c, a)))); [a, b, c].forEach((p, i) => out.push(...p, ...k[i], m)); return K; },
+    quad(a, b, c, d, m, N) { K.tri(a, b, c, m, N && [N[0], N[1], N[2]]); return K.tri(a, c, d, m, N && [N[0], N[2], N[3]]); },
+    band(A, B, m) { for (let i = 0, n = A.length; i < n; i++) { const j = (i + 1) % n; K.quad(A[i], A[j], B[j], B[i], m); } return K; },
+    cap(A, m, z) { const n = A.length, c = [0, 1].map(q => A.reduce((s, p) => s + p[q], 0) / n); for (let i = 0; i < n; i++) K.tri([c[0], c[1], z == null ? A[i][2] : z], A[i], A[(i + 1) % n], m); return K; },
+    // flat plate with a thin lit edge
+    plate(P, z0, z1, m = 0, mt = m, bev = 2) { const r = (Q, z) => Q.map(p => [p[0], p[1], z]), a = r(P, z0), b = r(P, z1 - 0.5), c = r(insetPoly(P, e), z1), d = r(insetPoly(P, e + bev), z1 + bev * 0.45); return K.band(a, b, 3).band(b, c, 1).band(c, d, m).cap(d, mt); },
+    // body that rises to a ridge, like the ships
+    roof(P, z, H, m = 0, m2 = 5) { const n = P.length, cx = P.reduce((s, p) => s + p[0], 0) / n, sc = (Q, q, w, h) => Q.map(p => [cx + (p[0] - cx) * q, p[1] * w, h]), I = insetPoly(P, e), a = P.map(p => [p[0], p[1], z]), b = I.map(p => [p[0], p[1], z + 0.8]), c = sc(I, 0.86, 0.66, z + H * 0.55), d = sc(I, 0.62, 0.24, z + H), u = sc(P, 0.8, 0.7, z - H * 0.4); K.band(u, a, 3).band(a, b, 1); for (let i = 0; i < n; i++) { const j = (i + 1) % n; K.quad(b[i], b[j], c[j], c[i], m); K.quad(c[i], c[j], d[j], d[i], i % 2 ? m2 : m); } return K.cap(d, m).cap(u, 3); },
+    sph(x, y, z, rx, ry, rz, m, nu = 18, nv = 10) { const p = (i, j) => { const a = i / nu * TAU, b = j / nv * Math.PI - Math.PI / 2, v = [Math.cos(a) * Math.cos(b), Math.sin(a) * Math.cos(b), Math.sin(b)]; return [[x + v[0] * rx, y + v[1] * ry, z + v[2] * rz], nr([v[0] / rx, v[1] / ry, v[2] / rz])]; }; for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = p(i, j), b = p(i + 1, j), c = p(i + 1, j + 1), d = p(i, j + 1); K.quad(a[0], b[0], c[0], d[0], m, [a[1], b[1], c[1], d[1]]); } return K; },
+    cyl(A, B, r0, r1, m, cap, seg = 12) { const w = nr(sub(B, A)), u = nr(cr(w, Math.abs(w[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0])), v = cr(w, u), q = (C, r, t) => C.map((c, i) => c + (u[i] * Math.cos(t) + v[i] * Math.sin(t)) * r), nn = t => u.map((c, i) => c * Math.cos(t) + v[i] * Math.sin(t)); for (let i = 0; i < seg; i++) { const a = i / seg * TAU, b = (i + 1) / seg * TAU; K.quad(q(A, r0, a), q(A, r0, b), q(B, r1, b), q(B, r1, a), m, [nn(a), nn(b), nn(b), nn(a)]); if (cap != null) K.tri(q(B, r1, a), q(B, r1, b), B, cap); } return K; },
+    tor(R, r, z, m, a0 = 0, a1 = TAU, n = 44, sq = 1) { for (let i = 0; i < n; i++) for (let j = 0; j < 8; j++) { const f = (i_, j_) => { const a = a0 + (a1 - a0) * i_ / n, b = j_ / 8 * TAU, C = Math.cos(b), S = Math.sin(b); return [[Math.cos(a) * (R + r * C), Math.sin(a) * (R + r * C), z + r * sq * S], [Math.cos(a) * C, Math.sin(a) * C, S]]; }, a = f(i, j), b = f(i + 1, j), c = f(i + 1, j + 1), d = f(i, j + 1); K.quad(a[0], b[0], c[0], d[0], m, [a[1], b[1], c[1], d[1]]); } return K; },
+    box(x0, x1, y0, y1, z0, z1, m = 0) { return K.plate([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], z0, z1, m, m, 0.7); },
+    // cloak: a profile turned around the vertical screen axis, with a torn hem
+    cloak(pr, m, n = 26) { const p = (i, j) => { const a = i / n * TAU, [y, r] = pr[j], h = j === pr.length - 1 ? (i % 2 ? 6 : -4) * Math.max(0.35, pr[j][1] / 32) + Math.sin(i * 2.4) * 2 * pr[j][1] / 32 : 0; return [Math.sin(a) * r, y + h, Math.cos(a) * r * 0.72]; }; for (let i = 0; i < n; i++) for (let j = 0; j < pr.length - 1; j++) { const N = (i_, j_) => { const a = i_ / n * TAU, d = pr[Math.min(pr.length - 1, j_ + 1)], b = pr[Math.max(0, j_ - 1)], s = -(d[1] - b[1]) / ((d[0] - b[0]) || 1); const fold = Math.sin(a * 7) * 0.3 * j_ / pr.length; return nr([Math.sin(a + fold), s, Math.cos(a + fold)]); }; K.quad(p(i, j), p(i + 1, j), p(i + 1, j + 1), p(i, j + 1), m, [N(i, j), N(i + 1, j), N(i + 1, j + 1), N(i, j + 1)]); } return K; },
+    octa(x, y, z, a, b, h, m) { const P = [[a, 0], [0, b], [-a, 0], [0, -b]].map(q => [x + q[0], y + q[1], z]); for (let i = 0; i < 4; i++) { K.tri(P[i], P[(i + 1) % 4], [x, y, z + h], m); K.tri(P[i], P[(i + 1) % 4], [x, y, z - h], m); } return K; },
+  };
+  return K;
+}
+const ngon = (n, r, o = 0) => Array.from({ length: n }, (_, i) => [Math.cos(i / n * TAU + o) * r, Math.sin(i / n * TAU + o) * r]), gear = (n, r0, r1) => { const P = []; for (let i = 0; i < n; i++) for (const [q, r] of [[0.02, r1], [0.44, r1], [0.54, r0], [0.92, r0]]) { const a = (i + q) / n * TAU; P.push([Math.cos(a) * r, Math.sin(a) * r]); } return P; };
+const upart = (mk, at) => ({ mk, at }), ringOf = (n, r, mk, at) => Array.from({ length: n }, (_, i) => upart(mk, (t, s) => { const b = at ? at(t, s, i) : {}, a = i / n * TAU + (b.a || 0); return { x: Math.cos(a) * (b.r || r), y: Math.sin(a) * (b.r || r), z: b.z || 0, rz: a + (b.rz || 0), rx: b.rx, ry: b.ry, s: b.s }; }));
+const UNIT = {
+  // ---- drones
+  drone: { h: 21, p: [upart(k => k.plate(ngon(8, 11.5, TAU / 16), -3, 3.5, 0, 5).cyl([0, 0, 3.5], [0, 0, 5.6], 6, 5.2, 3, 3, 18).sph(0, 0, 5.4, 4, 4, 2.6, 4).box(-13, -8, -4, 4, -2, 2, 3)), upart(k => { for (const y of [-6, 6]) k.cyl([2, y, 1], [13, y, 1], 2, 1.7, 3).cyl([13, y, 1], [16.5, y, 1], 2.3, 2.3, 0, 4); }, (t, s) => ({ x: -Math.max(0, s.kick || 0) * 3 }))] },
+  seeker: { h: 17, p: [upart(k => k.roof([[12, 0], [2, 6], [-7, 4.5], [-4, 0], [-7, -4.5], [2, -6]], 0, 5).sph(5, 0, 3.4, 2.6, 2, 1.6, 4).cyl([-4, 0, 1.4], [-7.5, 0, 1.4], 1.9, 1.4, 3, 4)), ...[-1, 1].flatMap(q => [0, 1].map(j => upart(k => k.plate(q > 0 ? [[2, 0], [-6, 8], [-8, 8], [-2, 0]] : [[-2, 0], [-8, -8], [-6, -8], [2, 0]], -0.5, 0.6, 0, 0, 0.5), t => ({ x: 2 - j * 5, y: q * 3.6, rx: q * (0.25 + 0.45 * Math.sin(t * 20 + j * 2)) }))))] },
+  lancer: { h: 23, p: [upart(k => k.roof([[19, 0], [-2, 8.5], [-11, 11.5], [-6, 0], [-11, -11.5], [-2, -8.5]], 0, 7).cyl([-5, 0, 6], [15, 0, 4.4], 1.8, 1.2, 3, 4)), upart(k => k.sph(0, 0, 0, 3.6, 3.2, 3, 4), () => ({ x: -1, z: 7 })), ...ringOf(3, 0, k => k.tor(4.6, 0.5, 0, 1, -0.7, 0.7, 8), t => ({ a: t * 2, r: 0.01, z: 7 }))] },
+  charger: { h: 25, p: [upart(k => k.plate([[9, -8], [13, 0], [9, 8], [-11, 9], [-15, 5], [-15, -5], [-11, -9]], -2, 6, 0, 5).cyl([8, 0, 2], [23, 0, 2], 7, 0.6, 5).cyl([12.8, 0, 2], [13.4, 0, 2], 5.4, 5.2, 1).box(-9, 1, -4, 4, 6, 9, 0).sph(-4, 0, 9, 3, 3, 1.8, 4).cyl([-14, 4, 2], [-17, 4, 2], 2.4, 2, 3, 4).cyl([-14, -4, 2], [-17, -4, 2], 2.4, 2, 3, 4)), upart(k => { for (const q of [-1, 1]) k.box(-12, 9, q > 0 ? 10 : -14.5, q > 0 ? 14.5 : -10, -4, 3, 3); })] },
+  bomber: { h: 23, p: [upart(k => { k.sph(0, 0, 0, 9.6, 9.6, 9.6, 0).tor(9.7, 0.8, 0, 1).cyl([0, 0, 8], [0, 0, 10.4], 4.6, 4, 3, 4, 18); for (const [X, Y, Z] of [[1, 1, 1], [-1, 1, 1], [1, -1, 1], [-1, -1, 1]]) k.cyl([X * 5, Y * 5, Z * 5], [X * 7.4, Y * 7.4, Z * 7.4], 1.5, 0.5, 3); }, t => ({ rz: t * 0.8 })), ...ringOf(6, 0, k => k.cyl([9, 0, 0], [15.5, 0, 0], 1.6, 1.1, 3).sph(17, 0, 0, 2.5, 2.5, 2.5, 5, 10, 6).sph(17, 0, 1.7, 1.2, 1.2, 1.2, 4, 8, 5), t => ({ a: t * 0.8, r: 0.01 }))] },
+  splitter: { h: 24, p: [upart(k => k.sph(0, 0, 0, 7.4, 7.4, 6.4, 0).tor(7.2, 0.7, 0, 1).sph(0, 0, 4.6, 3.6, 3.6, 2.6, 4)), ...ringOf(3, 14, k => k.cyl([-9, 0, 0], [0, 0, 0], 1.9, 1.5, 3).roof([[8, 0], [1, 5.4], [-5, 3.6], [-5, -3.6], [1, -5.4]], -1, 5).sph(3.4, 0, 2.6, 1.7, 1.7, 1.2, 4, 10, 6), (t, s, i) => ({ a: t * 1.5, r: 13.6 + Math.sin(t * 6 + i) * 1.2, rz: Math.sin(t * 6 + i) * 0.25 }))] },
+  warden: { h: 26, p: [upart(k => k.plate(gear(10, 10.6, 13), -3, 2.6, 0, 3), t => ({ rz: t * 0.8 })), upart(k => k.plate(ngon(6, 8.6), 2, 6.4, 0, 5).sph(1, 0, 7, 3.8, 3.8, 2.6, 4)), upart(k => { const A = [], n = 14, a0 = 1.15; for (let i = 0; i < n; i++) { const a = -a0 + 2 * a0 * i / n, b = -a0 + 2 * a0 * (i + 1) / n, q = (a_, r, z) => [Math.cos(a_) * r, Math.sin(a_) * r, z]; k.quad(q(a, 18.2, -4), q(b, 18.2, -4), q(b, 17.4, 8), q(a, 17.4, 8), 5).quad(q(a, 20.4, -4), q(b, 20.4, -4), q(b, 19, 8), q(a, 19, 8), 0).quad(q(a, 17.4, 8), q(b, 17.4, 8), q(b, 19, 8), q(a, 19, 8), 1); } for (const a of [-0.8, 0, 0.8]) k.cyl([Math.cos(a) * 9, Math.sin(a) * 9, 1], [Math.cos(a) * 18, Math.sin(a) * 18, 1], 1.1, 1.1, 3); })] },
+  gunship: { h: 28, p: [upart(k => k.plate([[23, 0], [15, -8.6], [-14, -10.6], [-20, -6], [-20, 6], [-14, 10.6], [15, 8.6]], -3, 4, 0, 0).plate([[14, 0], [9, -5], [-12, -6.4], [-15, 0], [-12, 6.4], [9, 5]], 4, 7.4, 5, 0).box(-9, -3, -3, 3, 7.4, 11, 0).box(-3.4, -2.6, -2.4, 2.4, 8.6, 10, 4).cyl([-19, 4, 0], [-23, 4, 0], 2.9, 2.4, 3, 4).cyl([-19, -4, 0], [-23, -4, 0], 2.9, 2.4, 3, 4).box(-10, 6, 11, 14, -2, 2, 3).box(-10, 6, -14, -11, -2, 2, 3)), ...[[8, -5.4], [8, 5.4]].map(([x, y]) => upart(k => k.cyl([0, 0, 0], [0, 0, 2.6], 3.2, 2.7, 0, 5, 14).cyl([1, 0.9, 1.6], [9.5, 0.9, 1.6], 0.65, 0.55, 3, 4).cyl([1, -0.9, 1.6], [9.5, -0.9, 1.6], 0.65, 0.55, 3, 4), t => ({ x, y, z: 6.6, rz: Math.sin(t * 1.3 + y) * 0.22 })))] },
+  phantom: { h: 26, up: 1, fx: 5, p: [upart(k => k.cloak([[-16, 0.4], [-14, 5.4], [-8, 9.6], [0, 10.8], [8, 12], [14, 13.4]], 0), t => ({ ry: Math.sin(t * 1.6) * 0.3 })), upart(k => k.sph(0, -5.4, 5.6, 6, 6.6, 4.4, 2).tor(0.01, 0.01, 0, 2, 0, 1, 1).sph(-2.3, -6.2, 9.6, 1.6, 1.05, 0.8, 4, 10, 6).sph(2.3, -6.2, 9.6, 1.6, 1.05, 0.8, 4, 10, 6), t => ({ ry: Math.sin(t * 1.6) * 0.3 }))] },
+  carrier: { h: 32, p: [upart(k => k.sph(0, 0, 0, 9, 9, 8, 2).tor(10.4, 1.4, 1, 0).tor(10.6, 0.5, 2.6, 1)), upart(k => k.tor(4.4, 0.8, 7.2, 4, 0, TAU, 24), (t, s) => ({ x: s.ex * 2.2, y: s.ey * 2.2 })), ...ringOf(6, 0, k => k.roof([[25, 0], [19, 3.6], [10, 4.6], [10, -4.6], [19, -3.6]], -1, 5), t => ({ a: t * 0.6, r: 0.01 })), ...ringOf(3, 0, k => k.tor(28.5, 0.7, 0, 1, -0.6, 0.6, 18), t => ({ a: -t * 1.1, r: 0.01 }))] },
+  lumen: { h: 24, glow: 1, p: [upart(k => k.octa(0, 0, 0, 14, 7, 7, 0), t => ({ rz: t * 1.6, rx: 0.5 })), upart(k => k.octa(0, 0, 0, 11, 5, 5, 5), t => ({ rz: t * 1.6 + 1.57, ry: 0.4 })), upart(k => k.sph(0, 0, 0, 4, 4, 4, 4), () => ({ z: 6 })), upart(k => k.tor(17, 0.6, 0, 1), t => ({ rx: 1.1 + Math.sin(t) * 0.2, rz: t * 0.7 }))] },
+  umbra: { h: 24, fx: 6, p: [upart(k => k.sph(0, 0, 0, 6.6, 6.6, 6.6, 0).sph(0, 0, 5.4, 2.4, 2.4, 1.8, 4)), ...ringOf(8, 0, k => k.cyl([5, 0, 0], [16.5, 0, 0], 2.7, 0.1, 0, null, 5), (t, s, i) => ({ a: -t * 1.2, r: 0.01, ry: i % 2 ? -0.5 : 0.1 })), upart(k => k.tor(9.4, 0.5, 0, 1), t => ({ rx: 1.2, rz: t }))] },
+  // ---- bosses
+  Sentinel: { h: 66, p: [upart(k => k.tor(40, 1.6, -4, 3).tor(40, 0.7, -1.8, 1), (t, s) => ({ rz: s.spin * 0.5 })), ...ringOf(4, 0, k => k.box(18, 47, -6.5, 6.5, -5, 5, 0).box(24, 42, -3, 3, 5, 8, 5).cyl([44, 0, 0], [52, 0, 0], 5.4, 5, 3).cyl([52, 0, 0], [58, 0, 0], 7.4, 7, 0, 4, 16), (t, s) => ({ a: s.spin * 0.5, r: 0.01 })), upart(k => k.plate(ngon(8, 28, TAU / 16), -6, 9, 0, 0, 3).plate(ngon(4, 21, 0), 9, 14, 5, 0, 2).cyl([0, 0, 14], [0, 0, 18], 13, 11.5, 3, 3, 26).tor(11.6, 0.9, 18, 1), (t, s) => ({ rz: -s.spin * 0.3 })), upart(k => k.sph(0, 0, 18, 8.6, 8.6, 6, 4))] },
+  'Brood Mother': { h: 62, p: [upart(k => { k.sph(-16, 0, 0, 27, 21, 15, 0, 24, 14); for (const [x, r] of [[-34, 15], [-25, 19.6], [-14, 21.2], [-3, 18.6]]) k.cyl([x - 1.4, 0, 0], [x + 1.4, 0, 0], r * 1.02, r * 1.02, 5, null, 28); k.sph(8, 0, 1, 11, 12.5, 10, 0).sph(22, 0, 1, 10.5, 12, 8.4, 0).sph(27, -5.6, 5.8, 2.8, 2.6, 2, 4).sph(27, 5.6, 5.8, 2.8, 2.6, 2, 4).sph(30, -2.4, 4.6, 1.3, 1.3, 1, 4, 8, 5).sph(30, 2.4, 4.6, 1.3, 1.3, 1, 4, 8, 5); }), ...Array.from({ length: 7 }, (_, i) => upart(k => k.sph(0, 0, 0, 4.4, 4.4, 4, 4, 14, 8), t => { const a = i ? i / 6 * TAU : 0, r = i ? 11 : 0; return { x: -17 + Math.cos(a) * r * 1.15, y: Math.sin(a) * r * 0.95, z: 14.6 - r * 0.22, s: 0.72 + 0.28 * Math.sin(t * 3 + i * 1.7) }; })), ...[-1, 1].flatMap(q => [upart(k => k.cyl([0, 0, 0], [11, q * 5, 1], 2.4, 1.8, 3).cyl([11, q * 5, 1], [21, q * -1, 1], 1.8, 0.3, 0), t => ({ x: 27, y: q * 6, rz: q * (0.12 + 0.2 * Math.sin(t * 4)) })), ...[0, 1, 2].map(j => upart(k => k.cyl([0, 0, 0], [0, q * 18, 9], 2.6, 2, 0).sph(0, q * 18, 9, 2.5, 2.5, 2.5, 3, 10, 6).cyl([0, q * 18, 9], [0, q * 35, -9], 2, 0.5, 5), (t, s) => ({ x: 12 - j * 11, y: q * 10, rz: q * ((1 - j) * -0.42 + Math.sin(s.tr * 0.25 + j * 2.1 + (q > 0 ? 0 : 3.14)) * 0.2) })))])] },
+  'Prism Lord': { h: 72, fx: 4, p: [upart(k => { const T = ngon(3, 47, -Math.PI / 2), I = insetPoly(T, 1.3), a = T.map(p => [...p, 0]), b = I.map(p => [...p, 1.4]), m = I.map(p => [p[0] * 0.55, p[1] * 0.55, 17]), top = [0, 0, 27], bot = [0, 0, -20]; k.band(a, b, 1); for (let i = 0; i < 3; i++) { const j = (i + 1) % 3, h = [(b[i][0] + b[j][0]) / 2 * 0.62, (b[i][1] + b[j][1]) / 2 * 0.62, 14]; k.tri(b[i], b[j], h, 0).tri(b[i], h, m[i], 5).tri(b[j], m[j], h, 0).tri(m[i], h, top, 5).tri(h, m[j], top, 0).tri(a[i], a[j], bot, 3); } }, (t, s) => ({ rz: s.spin * 0.6 })), upart(k => k.sph(0, 0, 0, 7, 7, 7, 4), () => ({ z: 25 })), ...ringOf(3, 60, k => k.octa(0, 0, 0, 9, 5, 7, 5).tor(0.1, 0.1, 0, 1, 0, TAU, 4), (t, s, i) => ({ a: -s.spin * 1.4 + 1.05, rz: t * 1.4, rx: 0.6, z: Math.sin(t * 2 + i) * 5 })), ...ringOf(3, 0, k => k.tor(60, 0.45, 0, 1, -0.7, 0.7, 20), (t, s) => ({ a: -s.spin * 1.4, r: 0.01 }))] },
+  Juggernaut: { h: 70, p: [upart(k => { for (const q of [-1, 1]) { const y0 = q > 0 ? 26 : -40, y1 = q > 0 ? 40 : -26; k.plate([[30, y0 + 3], [30, y1 - 3], [24, y1], [-34, y1], [-40, y1 - 3], [-40, y0 + 3], [-34, y0], [24, y0]], -10, 6, 3, 3, 2); } k.plate([[42, -10], [42, 10], [26, 27], [-32, 29], [-44, 14], [-44, -14], [-32, -29], [26, -27]], -7, 11, 0, 0, 4).plate([[24, -10], [24, 10], [4, 18], [-28, 18], [-34, 0], [-28, -18], [4, -18]], 11, 17, 5, 0, 3).cyl([36, 0, 1], [66, 0, 1], 15, 1, 5, null, 8).cyl([45, 0, 1], [46.4, 0, 1], 11, 10.4, 1, null, 24).cyl([-42, 9, 2], [-50, 9, 2], 6.4, 5.4, 3, 4, 18).cyl([-42, -9, 2], [-50, -9, 2], 6.4, 5.4, 3, 4, 18).box(7, 15, -7, 7, 18, 21.5, 0).cyl([-10, 0, 17], [-10, 0, 21], 9.6, 8.4, 3, 3, 24).tor(8.6, 0.01, 0, 3, 0, 1, 1).sph(-10, 0, 20.6, 6.2, 6.2, 3.6, 4); for (const x of [-27, -24, -21]) k.box(x - 0.9, x + 0.9, -9, 9, 18, 19.6, 3); for (const q of [-1, 1]) k.cyl([28, q * 20, 4], [48, q * 33, 4], 5, 0.4, 0, null, 6); }), ...Array.from({ length: 14 }, (_, i) => upart(k => k.box(-1.5, 1.5, -6, 6, 0, 2, 5), (t, s) => ({ x: -36 + ((i % 7) * 9 + s.tr) % 63, y: i < 7 ? 33 : -33, z: 6.6 })))] },
+  Minefather: { h: 60, p: [upart(k => { k.sph(0, 0, 0, 27, 27, 27, 0, 28, 16).tor(27.2, 1.5, 0, 1).tor(19.6, 0.7, 18.7, 1).cyl([0, 0, 24], [0, 0, 28.6], 10.5, 9, 3, 3, 24).sph(0, 0, 28, 7, 7, 4, 4); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; k.sph(Math.cos(a) * 24.6, Math.sin(a) * 24.6, 11, 1.7, 1.7, 1.7, 3, 8, 5); } }, (t, s) => ({ rz: s.spin * 0.4 })), ...ringOf(8, 0, k => k.cyl([25, 0, 0], [42, 0, 0], 4, 2.4, 3).tor(0.1, 0.1, 0, 3, 0, 1, 1).sph(46, 0, 0, 6.2, 6.2, 6.2, 5, 14, 8).sph(46, 0, 4.4, 2.8, 2.8, 2.6, 4, 10, 6), (t, s) => ({ a: s.spin * 0.4, r: 0.01 })), ...ringOf(5, 0, k => k.cyl([25, 0, 0], [36, 0, 0], 3, 0.4, 0), (t, s) => ({ a: s.spin * 0.4 + 0.3, r: 0.01, ry: -0.85 }))] },
+  Hydra: { h: 74, p: [upart(k => { k.sph(0, 0, 0, 21, 21, 16, 0, 26, 14).tor(21, 1.3, 0, 1).cyl([0, 0, 13], [0, 0, 17], 9, 8, 3, 3, 22).sph(0, 0, 16.5, 6.4, 6.4, 4, 4); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; k.sph(Math.cos(a) * 14, Math.sin(a) * 14, 9.4, 4.2, 4.2, 3.6, 5, 12, 7); } }), ...[0, 1, 2].flatMap(i => [...Array.from({ length: 8 }, (_, q) => upart(k => q % 2 ? k.sph(0, 0, 0, 6.2, 6.8, 5.6, 5, 14, 8) : k.sph(0, 0, 0, 5.4, 6, 5, 3, 14, 8), (t, s) => { const n = hydraAt(t, s, i, q / 8); return { x: n[0], y: n[1], z: n[2], rz: n[3], s: 1.05 - q * 0.035 }; })), upart(k => k.roof([[17, 0], [5, 9], [-7, 7.4], [-7, -7.4], [5, -9]], -2, 9).sph(5, -4.4, 4.4, 1.9, 1.6, 1.4, 4, 10, 6).sph(5, 4.4, 4.4, 1.9, 1.6, 1.4, 4, 10, 6).cyl([-4, 4, 5], [-13, 8, 9], 1.8, 0.2, 0, null, 6).cyl([-4, -4, 5], [-13, -8, 9], 1.8, 0.2, 0, null, 6), (t, s) => { const n = hydraAt(t, s, i, 1.02); return { x: n[0], y: n[1], z: n[2], rz: n[3] }; })])] },
+  Aegis: { h: 58, p: [upart(k => { const G = gear(16, 41, 47), I = insetPoly(G, 1.1), n = G.length, in_ = ngon(n, 33, 0).map((p, i) => { const a = Math.atan2(G[i][1], G[i][0]); return [Math.cos(a) * 33, Math.sin(a) * 33]; }), z = (P, h) => P.map(p => [...p, h]); k.band(z(G, -7), z(G, 6), 3).band(z(G, 6), z(I, 7), 1).band(z(I, 7), z(in_, 9), 0).band(z(in_, 9), z(in_, -7), 5).tor(33, 0.8, 9.2, 1); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; k.cyl([Math.cos(a) * 37.5, Math.sin(a) * 37.5, 7], [Math.cos(a) * 37.5, Math.sin(a) * 37.5, 10.4], 2.6, 2.2, 3, 5, 10); } }, (t, s) => ({ rz: s.spin * 0.35 })), upart(k => k.plate(ngon(6, 28), -6, 11, 0, 5, 3).plate(ngon(6, 20, 0.5236), 13, 18, 0, 0, 3).cyl([0, 0, 18], [0, 0, 22], 12, 10.6, 3, 3, 26).tor(10.8, 0.8, 22, 1), (t, s) => ({ rz: -s.spin * 0.5 })), upart(k => k.sph(0, 0, 21.6, 8, 8, 5.4, 4))] },
+  Dreadnought: { h: 66, p: [upart(k => { k.plate([[60, 0], [40, -15], [-38, -19], [-52, -12], [-52, 12], [-38, 19], [40, 15]], -7, 5, 0, 0, 3).plate([[46, 0], [32, -9], [-36, -13], [-44, 0], [-36, 13], [32, 9]], 6, 10, 5, 0, 2.4).box(-22, 6, -8, 8, 10.6, 15, 0).box(-16, -2, -5.4, 5.4, 15, 21, 5).box(-3.6, -1.6, -4.4, 4.4, 17.4, 19.6, 4).cyl([-12, 0, 21], [-12, 0, 32], 0.8, 0.3, 3).cyl([-16, 3, 21], [-16, 3, 27], 0.6, 0.3, 3); for (const y of [-8.4, 0, 8.4]) k.cyl([-50, y, -1], [-58, y, -1], 4, 3.4, 3, 4, 16); for (const q of [-1, 1]) k.box(-26, 14, q > 0 ? 19 : -25, q > 0 ? 25 : -19, -5, 2, 3).box(-22, 10, q > 0 ? 25 : -26.4, q > 0 ? 26.4 : -25, -3, 0, 4); }), ...[[31, 0], [18, -0.01], [-30, -0.02], [18, 0]].slice(0, 3).map(([x], i) => upart(k => k.cyl([0, 0, 0], [0, 0, 4], 6.6, 5.8, 0, 5, 18).tor(6.4, 0.5, 0.6, 1).cyl([3, 1.9, 2.4], [17, 1.9, 2.4], 1.15, 0.95, 3, 4).cyl([3, -1.9, 2.4], [17, -1.9, 2.4], 1.15, 0.95, 3, 4), t => ({ x, z: 10.6, rz: Math.sin(t * 0.9 + i * 2) * 0.4 + (x < 0 ? 0.2 : 0) })))] },
+  Wraith: { h: 68, up: 1, fx: 5, p: [upart(k => k.cloak([[-46, 0.6], [-42, 13], [-33, 21], [-20, 25.6], [-4, 27], [14, 29.6], [28, 33], [38, 37]], 0, 34), (t, s) => ({ ry: Math.sin(t * 0.9) * 0.42, rz: Math.sin(t * 1.3) * 0.05 })), upart(k => k.tor(15.6, 0.8, 0, 1, 0, TAU, 40), t => ({ x: Math.sin(Math.sin(t * 0.9) * 0.42) * 17, y: -17, z: 17, ry: Math.sin(t * 0.9) * 0.42 })), upart(k => k.sph(0, 0, 13, 15, 17.5, 10, 2).sph(-6, -1, 21.6, 3.8, 1.9, 1.8, 4).sph(6, -1, 21.6, 3.8, 1.9, 1.8, 4), t => ({ y: -17, ry: Math.sin(t * 0.9) * 0.42 })), ...[-1, 1].map(q => upart(k => k.cyl([0, 0, 0], [q * 14, 11, 6], 3.2, 2.2, 0).cyl([q * 14, 11, 6], [q * 20, 5, 15], 1.6, 0.3, 5).cyl([q * 14, 11, 6], [q * 16, 3, 17], 1.6, 0.3, 5).cyl([q * 14, 11, 6], [q * 11, 4, 17], 1.6, 0.3, 5), t => ({ x: q * 24, y: 4 + Math.sin(t * 1.7 + q) * 3, z: 8, rz: q * Math.sin(t * 1.7) * 0.14 })))] },
+  'Singularity Eye': { h: 72, p: [upart(k => k.sph(0, 0, 0, 22, 22, 20, 2, 30, 18).tor(24, 3, 0, 0).tor(24.6, 0.9, 3.4, 1)), upart(k => k.tor(9.6, 1.8, 0, 4, 0, TAU, 36).tor(12.6, 0.5, -0.8, 1, 0, TAU, 36), (t, s) => ({ x: s.ex * 6, y: s.ey * 6, z: 17.4, rx: -s.ey * 0.3, ry: s.ex * 0.3, s: 1 + 0.08 * Math.sin(t * 5) })), ...ringOf(10, 0, (k) => k.roof([[58, 0], [47, 5], [27, 6.6], [27, -6.6], [47, -5]], -1, 8), (t, s, i) => ({ a: s.spin, r: 0.01, ry: i % 2 ? 0.14 : -0.1 })), ...ringOf(5, 0, k => k.tor(65, 0.8, 0, 1, -0.38, 0.38, 14), (t, s) => ({ a: -s.spin * 1.2, r: 0.01 })), upart(k => k.plate(ngon(10, 34), -4, -1, 3, 3, 2), (t, s) => ({ rz: -s.spin * 1.2 }))] },
+};
+function hydraAt(t, s, i, q) { const a = (i - 1) * 0.85, ux = Math.cos(a), uy = Math.sin(a), f = v => { const w = Math.sin(t * 3 + i * 2.1 + v * 5) * 9 * v; return [ux * (15 + v * 38) - uy * w, uy * (15 + v * 38) + ux * w, 3 + Math.sin(v * 2.6) * 11 + Math.sin(t * 2 + i) * 3 * v]; }, A = f(q), B = f(q + 0.03); return [...A, Math.atan2(B[1] - A[1], B[0] - A[0])]; }
+R3.prototype.unit = function (name, px) { const thin = px > 256, key = (thin ? 'U:' : 'u:') + name; if (this.mesh[key]) return this.mesh[key]; const g = this.g, U_ = UNIT[name]; const made = new Map(); return this.mesh[key] = U_.p.map(p => { const src = p.mk.toString(); /* the same shape is stored once */ const id = U_.p.findIndex(q => q.mk === p.mk); if (made.has(id)) return { v: made.get(id).v, n: made.get(id).n, at: p.at }; const k = Kit(thin ? U_.h * 0.014 : U_.h * 0.032); p.mk(k); const v = g.createVertexArray(); g.bindVertexArray(v); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array(k.out), g.STATIC_DRAW); for (const [i, n, o] of [[0, 3, 0], [1, 3, 12], [2, 1, 24]]) { g.enableVertexAttribArray(i); g.vertexAttribPointer(i, n, g.FLOAT, false, 28, o); } const r = { v, n: k.out.length / 7, at: p.at }; made.set(id, r); return r; }); };
+const m3 = (a, b) => { const o = new Array(9); for (let c = 0; c < 3; c++) for (let r = 0; r < 3; r++) o[c * 3 + r] = a[r] * b[c * 3] + a[3 + r] * b[c * 3 + 1] + a[6 + r] * b[c * 3 + 2]; return o; };
+const rX = a => [1, 0, 0, 0, Math.cos(a), Math.sin(a), 0, -Math.sin(a), Math.cos(a)], rY = a => [Math.cos(a), 0, -Math.sin(a), 0, 1, 0, Math.sin(a), 0, Math.cos(a)], rZ = a => [Math.cos(a), Math.sin(a), 0, -Math.sin(a), Math.cos(a), 0, 0, 0, 1], I3 = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+// renders one machine into a tile of the 3D canvas
+function unitTile(r, name, px, ox, oy, ang, t, st, W_, live) {
+  const D = UNIT[name], g = r.g, q = r.S, u = q.u, P = r.unit(name, px); g.viewport(ox, oy, px, px); g.scissor(ox, oy, px, px); g.useProgram(q.p); g.enable(g.DEPTH_TEST); g.disable(g.BLEND);
+  const tilt = m3(rX(W_.tx == null ? 0.36 : W_.tx), rY(W_.ty || 0)), B = D.up ? I3 : m3(tilt, rZ(ang)); g.uniformMatrix3fv(u.uR, false, B); g.uniform1f(u.uS, 1 / D.h); g.uniform1f(u.uPersp, 0.12 / D.h);
+  const la = W_.la == null ? -2.2 : W_.la, el = 0.62; g.uniform3fv(u.uL, [Math.cos(la) * Math.cos(el), Math.sin(la) * Math.cos(el), Math.sin(el)]);
+  const col = rgb3(W_.col, 0), hot = rgb3(W_.hot || W_.col, 0); g.uniform3fv(u.uFill, D.glow ? [0.62, 0.44, 0.18] : [0.012 + col[0] * 0.01, 0.013 + col[1] * 0.01, 0.018 + col[2] * 0.01]); g.uniform3fv(u.uA, col); g.uniform3fv(u.uB, col); g.uniform3fv(u.uCock, col); g.uniform3fv(u.uEng, hot);
+  g.uniform3fv(u.uKey, live ? [4.8, 4.7, 4.6] : [3.4, 3.3, 3.2]); g.uniform3fv(u.uRim, W_.rim || [0.4, 0.55, 0.9]); g.uniform1f(u.uT, t % 1000); g.uniform1f(u.uFx, D.fx || 0); g.uniform1f(u.uPods, 1); g.uniform1f(u.uGain, live && D.h > 50 ? 0.62 : 1.05); g.uniform1f(u.uFlash, W_.flash || 0); g.uniform1f(u.uThr, W_.heat == null ? 0.6 : W_.heat); g.uniform1f(u.uUnit, 1);
+  const dy = W_.dyn; g.uniform3fv(u['uDL[0]'], dy ? dy.d : [0, 0, 1, 0, 0, 1, 0, 0, 1]); g.uniform3fv(u['uDC[0]'], dy ? dy.c.map(v => v * (D.h > 50 ? 0.1 : 0.4)) : [0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  for (const p of P) { const a = p.at ? p.at(t, st) : null, s = a && a.s != null ? a.s : 1; let M = I3; if (a) { M = rZ(a.rz || 0); if (a.ry) M = m3(M, rY(a.ry)); if (a.rx) M = m3(M, rX(a.rx)); if (s !== 1) M = M.map(v => v * s); } g.uniformMatrix3fv(u.uG, false, M); g.uniform3f(u.uGo, a ? a.x || 0 : 0, a ? a.y || 0 : 0, a ? a.z || 0 : 0); g.bindVertexArray(p.v); g.drawArrays(g.TRIANGLES, 0, p.n); }
+}
+// draws one machine around the origin of c. One picture per machine and frame is shared by the scene, the glow pass and the lens
+function unit3D(c, name, k, ang, t, st, o, W_) {
+  const D = UNIT[name]; if (!D || !on3D()) return false; const live = c === ctx, half = D.h * k, h = o && o._u3;
+  if (h && h.k === k && (live ? h.f === rtime : (c === emC || c === lxO) && rtime - h.f < 0.12)) { c.drawImage(h.c, h.x, h.y, h.px, h.px, -half, -half, half * 2, half * 2); return true; }
+  const T = c.getTransform(), px = Math.min(1024, Math.max(16, Math.ceil(half * 2 * Math.hypot(T.a, T.b)))), r = get3D(px); if (!r) return false;
+  r.begin(px); unitTile(r, name, px, 0, 0, ang, t, st, W_, live);
+  if (live && o) { let q = o._u3; if (!q || q.c === unitAt) q = o._u3 = { c: document.createElement('canvas') }; if (q.c.width < px) q.c.width = q.c.height = Math.min(1024, Math.ceil(px * 1.15)); const x = q.c.getContext('2d'); x.clearRect(0, 0, px + 2, px + 2); x.drawImage(r.cv, 0, r.size - px, px, px, 0, 0, px, px); q.x = q.y = 0; q.px = px; q.f = rtime; q.k = k; c.drawImage(q.c, 0, 0, px, px, -half, -half, half * 2, half * 2); }
+  else c.drawImage(r.cv, 0, r.size - px, px, px, -half, -half, half * 2, half * 2);
+  return true;
+}
+// all drones on screen are drawn in one go and copied over once, so a crowded wave costs about the same as a small one
+const unitAt = document.createElement('canvas'), unitAx = unitAt.getContext('2d');
+function units3DPre() {
+  if (!on3D() || drones.length < 2) return; const r = get3D(1024, true); if (!r) return; const T = ctx.getTransform(), sc = Math.hypot(T.a, T.b), L = [];
+  for (const d of drones) { if (d.dead || !UNIT[d.kind] || !onScr(d.x, d.y, d.R * 3)) continue; const A = droneArgs(d, true), px = Math.min(256, Math.max(16, Math.ceil(UNIT[d.kind].h * A.k * 2 * sc * (d.mini ? 1.9 : 1)))); L.push([d, A, px]); }
+  if (!L.length) return; L.sort((a, b) => b[2] - a[2]); const S = r.size, g = r.g; r.begin(S); let x = 0, y = 0, row = 0;
+  for (const q of L) { const px = q[2]; if (x + px > S) { x = 0; y += row + 2; row = 0; } if (y + px > S) { q[2] = 0; continue; } row = Math.max(row, px); const A = q[1]; unitTile(r, q[0].kind, px, x, y, A.ang, A.t, A.st, A.w, true); q[3] = x; q[4] = y; x += px + 2; }
+  const used = Math.min(S, y + row); if (unitAt.width !== S) unitAt.width = unitAt.height = S; unitAx.clearRect(0, S - used, S, used); unitAx.drawImage(r.cv, 0, S - used, S, used, 0, S - used, S, used);
+  for (const [d, A, px, X, Y] of L) d._u3 = px ? { c: unitAt, x: X, y: S - Y - px, px, f: rtime, k: A.k } : null;
+}
+let emC = null;
+const holeAng = o => Math.atan2(lensY + camY - H / 2 - o.y, lensX + camX - W / 2 - o.x);
+function droneArgs(d, live) {
+  const K = DK[d.kind], sp = 420 * U, hot = d.st === 'wind' || d.st === 'dash' || d.st === 'aim' || d.st === 'fire', wb = d.kind === 'lumen' || d.kind === 'umbra', ph = d.ph || 0, ea = ship && live ? Math.atan2(ship.y - d.y, ship.x - d.x) : time * 0.7;
+  return { k: wb ? d.R / 13 : U, ang: d.kind === 'seeker' ? Math.atan2(d.vy || 0, d.vx || 1) : wb || d.kind === 'carrier' ? 0 : d.ang || 0, t: time + ph, st: { ex: Math.cos(ea), ey: Math.sin(ea) }, w: { col: K.c, hot: K.c, flash: d.hit > 0 ? 0.75 : 0, heat: hot ? 1.5 + 0.5 * Math.sin(time * 30) : 0.6 + 0.12 * Math.sin(time * 5 + ph), tx: 0.36 - clamp((d.vy || 0) / sp, -1, 1) * 0.3, ty: clamp((d.vx || 0) / sp, -1, 1) * 0.36, la: live ? holeAng(d) : -2.2, dyn: live ? dynShip(d) : null } };
+}
+function drone3D(d, c) {
+  if (!on3D() || !UNIT[d.kind]) return false; const A = droneArgs(d, c === ctx), j = d.kind === 'charger' && d.st === 'wind' ? 2.5 * U : 0;
+  c.save(); c.translate(d.x + (j ? rand(-j, j) : 0), d.y + (j ? rand(-j, j) : 0)); if (d.kind === 'phantom' && d.st === 'fade') c.globalAlpha *= 0.25 + 0.5 * (Math.sin(time * 40) > 0 ? 1 : 0);
+  if (c !== ctx && c === emC) c.globalAlpha *= 0.12; // only the lamps feed the glow, not the lit metal
+  const ok = unit3D(c, d.kind, A.k, A.ang, A.t, A.st, d, A.w);
+  c.restore(); return ok;
+}
+function boss3D(X, b, D, c, enr) {
+  if (!UNIT[D.name]) return false; const live = X === ctx, face = live && b.fa != null ? b.fa : live && ship ? Math.atan2(ship.y - b.y, ship.x - b.x) : -Math.PI / 2 + Math.sin(time * 0.5) * 0.5, turn = { 'Brood Mother': 1, Juggernaut: 1, Hydra: 1, Dreadnought: 1 }[D.name], sp = b.spd || 0;
+  const hot = enr ? '255,70,40' : c, ch = b.chg ? 1 : 0;
+  if (X === emC) X.globalAlpha *= 0.07;
+  return unit3D(X, D.name, U, turn ? face : 0, time, { spin: b.spin || 0, tr: b.trd || time * 12, ex: Math.cos(face), ey: Math.sin(face) }, live ? b : null, { col: c, hot, flash: b.hit > 0 ? 0.45 : 0, heat: (enr ? 1.1 : 0.7) + 0.25 * Math.sin(time * (enr ? 14 : 4)) + sp * 0.4 + ch * 0.6, tx: 0.4, ty: live ? clamp((b.mvx || 0) / (600 * U), -0.3, 0.3) : Math.sin(time * 0.6) * 0.2, la: live ? holeAng(b) : -2.2, dyn: live ? dynShip(b) : null });
 }
 function drawShipModel(c, sk, x, y, ang, k, t, pods) {
   const stroke = cssOf(sk.stroke, t);
@@ -2246,7 +2354,9 @@ function dynCollect() {
 // the strongest few lights reaching a point
 function dynNear(x, y, R, max, skip) {
   const out = []; for (const l of dynL) { if (l.src === skip && skip) continue; const dx = l.x - x, dy = l.y - y, d2 = dx * dx + dy * dy, m = l.r + R; if (d2 > m * m) continue; const d = Math.sqrt(d2), f = 1 - Math.max(0, d - R * 0.6) / (m - R * 0.6), p = l.i * f * f; if (p > 0.035) out.push({ l, p, dx, dy, d }); }
-  if (out.length > max) { out.sort((a, b) => b.p - a.p); out.length = max; } return out;
+  if (out.length > max) { out.sort((a, b) => b.p - a.p); out.length = max; }
+  let S = 0; for (const o of out) S += o.p; if (S > 0.7) { const f = (0.7 + 0.4 * (1 - Math.exp(0.7 - S))) / S; for (const o of out) o.p *= f; } // a crowd of lights never burns the picture out
+  return out;
 }
 function dynRock(a) {
   if (!dynL.length || (gmode === 'world' && ow && ow.wb) || !onScr(a.x, a.y, a.R)) return;
@@ -5378,9 +5488,10 @@ function drawWbDrone(d, c) {
   c.save(); c.translate(d.x, d.y);
   if (d.kind === 'lumen') {
     c.globalCompositeOperation = 'lighter';
-    const g = c.createRadialGradient(0, 0, 0, 0, 0, R * 2.6); g.addColorStop(0, 'rgba(255,245,215,0.65)'); g.addColorStop(1, 'rgba(255,220,150,0)');
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, R * 2.6); g.addColorStop(0, `rgba(255,245,215,${on3D() ? c === emC ? 0.1 : 0.28 : 0.65})`); g.addColorStop(1, 'rgba(255,220,150,0)');
     c.fillStyle = g; c.beginPath(); c.arc(0, 0, R * 2.6, 0, TAU); c.fill();
     c.globalCompositeOperation = 'source-over';
+    if (on3D()) { c.restore(); if (drone3D(d, c)) return; c.save(); c.translate(d.x, d.y); }
     c.rotate(t * 1.6);
     c.fillStyle = d.hit > 0 ? '#fff' : 'rgb(255,248,225)'; c.strokeStyle = 'rgb(150,90,25)'; c.lineWidth = 2.4;
     c.beginPath(); c.moveTo(R, 0); c.lineTo(0, R * 0.62); c.lineTo(-R, 0); c.lineTo(0, -R * 0.62); c.closePath(); c.fill(); c.stroke();
@@ -5391,6 +5502,7 @@ function drawWbDrone(d, c) {
     const g = c.createRadialGradient(0, 0, R * 0.5, 0, 0, R * 2.4); g.addColorStop(0, 'rgba(0,0,0,0.75)'); g.addColorStop(1, 'rgba(0,0,0,0)');
     c.fillStyle = g; c.beginPath(); c.arc(0, 0, R * 2.4, 0, TAU); c.fill();
     if (d.st === 'wind') { const f = Math.min(1, d.stT / 0.7); c.strokeStyle = `rgba(200,140,255,${0.4 + 0.6 * f})`; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, R * (2.6 - 1.3 * f), 0, TAU); c.stroke(); }
+    if (on3D()) { c.restore(); if (drone3D(d, c)) return; c.save(); c.translate(d.x, d.y); }
     c.rotate(-t * 1.2);
     c.fillStyle = d.hit > 0 ? 'rgb(140,80,200)' : 'rgb(6,0,14)'; c.strokeStyle = 'rgb(180,100,255)'; c.lineWidth = 1.8;
     c.beginPath(); for (let i = 0; i < 16; i++) { const a = i / 16 * TAU, r = i % 2 ? R * 0.55 : R * 1.12; i ? c.lineTo(Math.cos(a) * r, Math.sin(a) * r) : c.moveTo(Math.cos(a) * r, Math.sin(a) * r); } c.closePath(); c.fill(); c.stroke();
@@ -7472,6 +7584,7 @@ function drawShip() {
 }
 // small versions of the boss that introduces each drone: same colour, same design language
 function drawDroneMini(d, c = ctx) {
+  if (drone3D(d, c)) return;
   const k = U, K = DK[d.kind] || DK.drone, cc = K.c, col = `rgb(${cc})`, fill = d.hit > 0 ? '#fff' : 'rgba(16,10,18,0.95)', t = time + d.ph;
   const P = pts => { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x * k, y * k) : c.moveTo(x * k, y * k)); c.closePath(); };
   const fs = (lw = 2) => { c.fillStyle = fill; c.strokeStyle = col; c.lineWidth = lw; c.fill(); c.stroke(); };
@@ -7822,6 +7935,7 @@ function drawBoss(b, X = ctx) {
   if (D.shield) { X.save(); X.translate(b.x, b.y); X.lineCap = 'round'; for (let i = 0; i < D.shield; i++) { const a = b.sh + i * TAU / D.shield; X.strokeStyle = `rgba(${c},0.25)`; X.lineWidth = 12 * k; X.beginPath(); X.arc(0, 0, b.R + 20 * k, a - 0.6, a + 0.6); X.stroke(); X.strokeStyle = `rgba(255,255,255,0.85)`; X.lineWidth = 3 * k; X.beginPath(); X.arc(0, 0, b.R + 20 * k, a - 0.6, a + 0.6); X.stroke(); } X.restore(); }
   X.save(); X.translate(b.x, b.y);
   bossAnim(X, b, D);
+  if (on3D()) { X.save(); X.scale(b.R / (44 * k), b.R / (44 * k)); const ok = boss3D(X, b, D, c, enr); X.restore(); if (ok) { X.restore(); return; } }
   if (!D.eye) { X.scale(b.R / (44 * k), b.R / (44 * k)); drawBossBody(X, b, D, k, c, enr); X.restore(); return; }
   X.rotate(b.spin);
   const arms = D.arms, sides = D.sides, sz = b.R / (44 * k);
@@ -8027,7 +8141,7 @@ function drawEmissive(g, q) {
     const shade = (x, y, r) => { g.globalCompositeOperation = 'destination-out'; g.globalAlpha = 1; g.beginPath(); g.arc(x, y, r * 0.97, 0, TAU); g.fill(); g.globalCompositeOperation = 'lighter'; }; // the shadow stays black
     if (world) { for (const h of owHoles) if (!(h.big && wb)) { const L = 160 * U + h.rh * 3.4; streak(h.x - h.rh * 1.05, h.y, L, 0.3); streak(h.x + h.rh * 1.05, h.y, L, 0.3); if (!h.white) shade(h.x, h.y, h.rh); } }
     else { const L = rh * 9; streak(CX - rh, CY, L, 0.5 + bhPulse * 0.5); streak(CX + rh, CY, L, 0.5 + bhPulse * 0.5); shade(CX, CY, rh); }
-    if (boss && boss.t0 != null) streak(boss.x, boss.y, boss.R * (4 + 5 * Math.max(0, 1 - (time - boss.t0) / 2)), 0.35 + 0.65 * Math.max(0, 1 - (time - boss.t0) / 2));
+    if (boss && boss.t0 != null) streak(boss.x, boss.y, boss.R * (4 + 5 * Math.max(0, 1 - (time - boss.t0) / 2)), (on3D() ? 0.12 : 0.35) + (on3D() ? 0.3 : 0.65) * Math.max(0, 1 - (time - boss.t0) / 2));
     for (const d of drones) if (!d.dead && (d.st === 'aim' || d.st === 'fire')) streak(d.x, d.y, 110 * U, 0.5, 2);
     if (bw) streak(bw.x, bw.y, 700 * U, 1 - bw.r / bw.max, 6);
     for (const r of rings) if (r.w >= 4 && r.life / r.maxL > 0.4) streak(r.x, r.y, 40 * U + r.r * 2, (r.life / r.maxL - 0.4) * 1.2);
@@ -8040,8 +8154,9 @@ function drawEmissive(g, q) {
     if (a.v === 'dark') orb(a.x, a.y, a.R * 1.1, '230,50,200', 0.16); else if (a.v === 'ion') orb(a.x, a.y, a.R * 0.9, '60,200,255', 0.3);
   }
   // craft: neon outlines, hotter when charging up
-  for (const d of drones) { if (d.dead || !onScr(d.x, d.y, d.R * 3)) continue; const hot = d.st === 'aim' || d.st === 'wind' ? 1 : 0.55; g.globalAlpha = hot; drawDrone(d, g); g.globalCompositeOperation = 'lighter'; orb(d.x, d.y, d.R * 0.9, (DK[d.kind] || DK.drone).c, hot * 0.4); base(); }
-  if (boss && boss.t0 != null) { const f = clamp((time - boss.t0) / 0.9, 0, 1) * (boss.tp ? clamp((time - boss.tp) / 0.5, 0, 1) : 1); g.globalAlpha = 0.6 * f; if (f > 0) drawBoss(boss, g); g.globalCompositeOperation = 'lighter'; orb(boss.x, boss.y, boss.R * 0.9, TH.boss, f * (0.4 + 0.15 * Math.sin(time * 5))); base(); }
+  emC = g;
+  for (const d of drones) { if (d.dead || !onScr(d.x, d.y, d.R * 3)) continue; const hot = d.st === 'aim' || d.st === 'wind' ? 1 : 0.55; g.globalAlpha = hot; drawDrone(d, g); g.globalCompositeOperation = 'lighter'; orb(d.x, d.y, d.R * (on3D() ? 0.75 : 0.9), (DK[d.kind] || DK.drone).c, hot * 0.4); base(); }
+  if (boss && boss.t0 != null) { const f = clamp((time - boss.t0) / 0.9, 0, 1) * (boss.tp ? clamp((time - boss.tp) / 0.5, 0, 1) : 1); g.globalAlpha = 0.6 * f; if (f > 0) drawBoss(boss, g); g.globalCompositeOperation = 'lighter'; orb(boss.x, boss.y, boss.R * (on3D() ? 0.6 : 0.9), TH.boss, f * (on3D() ? 0.16 : 1) * (0.4 + 0.15 * Math.sin(time * 5))); base(); }
   const jet = (x, y, an, col, p) => orb(x - Math.cos(an) * 12 * U, y - Math.sin(an) * 12 * U, (8 + 7 * p) * U, col, p);
   if (mp) for (const id in mp.peers) { const P = mp.peers[id]; if (P.alive && onScr(P.x, P.y, 60)) jet(P.x, P.y, P.ang, P.col || '200,150,255', 0.45); }
   if (ship && ship.thr > 0.1) jet(ship.x, ship.y, ship.ang, trailCol(), 0.55 * ship.thr + 0.1 * Math.sin(rtime * 40));
@@ -8335,6 +8450,7 @@ function draw() {
   dynCollect(); aoGround();
   for (const a of asts) { drawAst(a); aoNear(a); dynRock(a); }
   pbrIdle();
+  units3DPre();
   for (const d of drones) { if (d.mini) drawMini(d); else { drawDrone(d); droneHp(d); } }
   if (boss) drawBoss(boss);
   ctx.globalCompositeOperation = 'lighter';
