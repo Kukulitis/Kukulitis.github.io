@@ -662,6 +662,7 @@ body:not(.touch) .srow2.to{display:none}
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="bolt"></i></div><div class="stx"><b>Glow</b><small>How strongly lights bloom: shots, engines, explosions, magma and black holes.</small></div><label class="sl" data-sl="blm" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="blm"><output></output></label></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="bolt"></i></div><div class="stx"><b>Light rays</b><small>Beams and shadows in the dust around black holes. Off on Fast quality.</small></div><label class="sl" data-sl="vol" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="vol"><output></output></label></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Asteroid surfaces</b><small>PBR lights rock, metal, ice and glass like real materials. Fast quality always uses Simple.</small></div><div class="opts sopt" data-set="pbr"><button data-v="on">PBR</button><button data-v="off">Simple</button></div></div>
+<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Ambient occlusion</b><small>Soft contact shadows under objects and where they come close together.</small></div><label class="sl" data-sl="ao" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="ao"><output></output></label></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Reflections</b><small>The glassy surface under the arena mirrors everything above it. Off on Fast quality.</small></div><label class="sl" data-sl="rfl" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="rfl"><output></output></label></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Background asteroids</b><small>The drifting field behind the arena. It is scenery only, you cannot hit it.</small></div><label class="sl" data-sl="bgd" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="bgd"><output></output></label></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="bolt"></i></div><div class="stx"><b>Screen flashes</b><small>Full-screen flashes from hits, bombs and big moments. Lower it if bright flashes bother you.</small></div><label class="sl" data-sl="fls" data-u="%"><input type="range" min="0" max="100" step="10" aria-label="fls"><output></output></label></div>
@@ -805,7 +806,7 @@ body:not(.touch) .srow2.to{display:none}
 <script>
 'use strict';
 // Versioning: next version -> next whole number (4.00), sub version -> +0.01 (3.01)
-const VERSION = '4.61';
+const VERSION = '4.62';
 const TAU = Math.PI * 2;
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
@@ -952,7 +953,7 @@ let save = { abil: {}, abTry: {}, seen: { k: {}, b: {} }, upv: 3, dust: 0, up: {
 const SAVE0 = JSON.stringify(save);
 let lastPacked = '';
 // V4.53 settings: device options with defaults
-const OPT0 = { vm: 100, vmu: 100, vfx: 100, shk: 100, fls: 100, fps: false, lk: 100, ret: 100, stk: 100, vib: true, bgd: 100, pbr: true, rfl: 100, blm: 100, vol: 100, look: 'cinema', grn: 100, bars: true, tab: 'audio' };
+const OPT0 = { vm: 100, vmu: 100, vfx: 100, shk: 100, fls: 100, fps: false, lk: 100, ret: 100, stk: 100, vib: true, bgd: 100, pbr: true, rfl: 100, blm: 100, vol: 100, look: 'cinema', grn: 100, bars: true, ao: 100, tab: 'audio' };
 const O = k => { const o = save.opt || (save.opt = {}); return o[k] ?? OPT0[k]; };
 function loadSave() {
   try {
@@ -1852,7 +1853,8 @@ function pbrMaps(q) {
   }
   // --- normal, occlusion and the surface parameters
   const M = { S, half, ts, P, A, nx: new Float32Array(N), ny: new Float32Array(N), nz: new Float32Array(N), c: new Float32Array(N * 3), ro: new Float32Array(N), me: new Float32Array(N), ao: new Float32Array(N) };
-  const Bl = Float32Array.from(H); boxBlur(Bl, B, S, Math.max(2, Rp * 0.09 | 0));
+  const Bl = Float32Array.from(H); boxBlur(Bl, B, S, Math.max(2, Rp * 0.05 | 0));
+  const Bw = Float32Array.from(Bl); boxBlur(Bw, B, S, Math.max(3, Rp * 0.16 | 0)); // second, wider scale
   const lo = P.lo.map(x => LIN[Math.min(255, x | 0)]), hi = P.hi.map(x => LIN[Math.min(255, x | 0)]), core = m.core.split(',').map(x => LIN[+x]);
   for (let y = 1; y < S - 1; y++) for (let x = 1; x < S - 1; x++) {
     const i = y * S + x; if (!A[i]) continue;
@@ -1862,7 +1864,7 @@ function pbrMaps(q) {
     if (v === 'obsidian') { const id = ntC[ci]; gx += Math.cos(id * 40) * 0.42; gy += Math.sin(id * 40) * 0.42; }
     if (v === 'monolith') gy += ntF[((my[y] * 700 + so | 0) & 255) * NT + 7] * 0.09; // brushed metal
     const il = 1 / Math.sqrt(gx * gx + gy * gy + 1); M.nx[i] = gx * il; M.ny[i] = gy * il; M.nz[i] = il;
-    M.ao[i] = Math.max(0.25, Math.min(1.15, 1 + (hc - Bl[i]) / Rp * 7));
+    const edge = Math.min(1, D[i] / (Rp * 0.3)), wide = Math.min(0, (hc - Bw[i]) / Rp) * edge; M.ao[i] = Math.max(0.14, Math.min(1.15, 1 + (hc - Bl[i]) / Rp * 9 + wide * 6)) * (1 - cv[i] * 0.22);
     let t = Math.max(0, Math.min(1, 0.45 + nA[i] * 1.15 - cv[i] * 0.4)), ro = P.ro + nA[i] * 0.14, me = P.me;
     let r = lo[0] + (hi[0] - lo[0]) * t, g = lo[1] + (hi[1] - lo[1]) * t, b = lo[2] + (hi[2] - lo[2]) * t;
     if (v === 'comet') { const f = smooth01(0.02, 0.3, nA[i] + my[y] * -0.12); r += (0.42 - r) * f; g += (0.55 - g) * f; b += (0.7 - b) * f; ro = ro * (1 - f) + 0.3 * f; }
@@ -1927,6 +1929,37 @@ function pbrIdle() {
   if (rtime - pbrGC > 10 || rtime < pbrGC) { pbrGC = rtime; for (const m of meshLib.values()) if (m.pb && rtime - (m.pb.use || 0) > 45) m.pb = null; } // forget surfaces nobody has seen for a while
   if (!pbrOn() || pbrT <= 0) return;
   for (const a of asts) { const q = a.mesh || a; if (!q.mesh && !a.mesh && !onScr(a.x, a.y, 200)) continue; if (!q.spr) continue; const p = q.pb; if (p && p.lc === pbrCol() && p.n >= PBR_A) continue; for (let k = 0; k < PBR_A; k++) { if (!pbrBake(q, k)) return; if (pbrT <= 0) return; } }
+}
+// ================= AMBIENT OCCLUSION (V4.62) =================
+// besides the creases baked into each surface: things block soft light from whatever is right next to them. aoGround()
+// darkens the membrane under everything that floats over it, aoNear() darkens the side of a rock that faces a neighbour.
+let aoList = [];
+function aoGround() {
+  aoList.length = 0; const amt = O('ao') / 100, T = gfxTier(); if (amt <= 0 || T > 2 || (mode !== 'play' && mode !== 'clear')) return;
+  const add = (o, r, t) => { if (onScr(o.x, o.y, r * 2.4 + 30 * U)) aoList.push({ o, x: o.x, y: o.y, r, t }); };
+  for (const a of asts) add(a, a.R * 0.92, 1);
+  for (const d of drones) if (!d.dead) add(d, d.R * 0.9, 0.8);
+  if (boss && boss.t0 != null) add(boss, boss.R * 0.85, clamp((time - boss.t0) / 0.9, 0, 1) * (boss.tp ? clamp((time - boss.tp) / 0.5, 0, 1) : 1));
+  if (ship) add(ship, 13 * U, 0.8);
+  if (mp) for (const id in mp.peers) { const P = mp.peers[id]; if (P.alive) add(P, 13 * U, 0.8); }
+  const c = stamp('ao', 32, X => { const G = X.createRadialGradient(0, 0, 0, 0, 0, 32); for (const [t, v] of [[0, 1], [0.4, 0.9], [0.55, 0.62], [0.72, 0.28], [0.88, 0.07], [1, 0]]) G.addColorStop(t, `rgba(0,0,4,${v})`); X.fillStyle = G; X.fillRect(-32, -32, 64, 64); });
+  const base = Math.min(1, 0.62 * amt) * (gmode === 'world' && ow && ow.wb && ow.wb.k === 'm' ? 0.45 : 1);
+  ctx.save();
+  for (const q of aoList) { const h = q.r * 1.75 + 9 * U; ctx.globalAlpha = base * q.t; ctx.drawImage(c, q.x - h, q.y + q.r * 0.42 + 4 * U - h * 0.92, h * 2, h * 1.84); }
+  ctx.restore();
+}
+function aoNear(a) {
+  const amt = O('ao') / 100; if (!aoList.length || amt <= 0 || gfxTier() > 1 || (gmode === 'world' && ow && ow.wb) || !onScr(a.x, a.y, a.R)) return;
+  let open = false, n = 0;
+  for (const q of aoList) {
+    if (q.o === a) continue; const reach = Math.min(q.r, a.R) * 0.85 + 12 * U, dx = q.x - a.x, dy = q.y - a.y, lim = a.R + q.r + reach;
+    if (dx * dx + dy * dy > lim * lim) continue;
+    if (!open) { open = true; const Q = a.mesh || a; ctx.save(); ctx.translate(a.x, a.y); ctx.rotate(a.rot); if (a.mesh) ctx.scale(a.kx, a.ky); ctx.beginPath(); Q.pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.setTransform(worldM); ctx.clip(); }
+    const g = ctx.createRadialGradient(q.x, q.y, q.r * 0.75, q.x, q.y, q.r + reach), k = Math.min(1, 0.8 * amt) * q.t;
+    g.addColorStop(0, `rgba(0,0,4,${k})`); g.addColorStop(0.4, `rgba(0,0,4,${k * 0.55})`); g.addColorStop(0.75, `rgba(0,0,4,${k * 0.14})`); g.addColorStop(1, 'rgba(0,0,4,0)');
+    ctx.fillStyle = g; ctx.fillRect(a.x - a.R * 1.5, a.y - a.R * 1.5, a.R * 3, a.R * 3); if (++n > 5) break;
+  }
+  if (open) ctx.restore();
 }
 // ================= PLANAR REFLECTIONS (V4.58) =================
 // a dark glassy membrane lies under the arena. Everything above it is drawn a second time, mirrored across that plane,
@@ -7998,7 +8031,8 @@ function draw() {
   for (const p of pickups) drawPickup(p);
   if (tut && tut.bc) drawBeacon(tut.bc);
   if (pw.well > 0) drawWell();
-  for (const a of asts) drawAst(a);
+  aoGround();
+  for (const a of asts) { drawAst(a); aoNear(a); }
   pbrIdle();
   for (const d of drones) { if (d.mini) drawMini(d); else { drawDrone(d); droneHp(d); } }
   if (boss) drawBoss(boss);
