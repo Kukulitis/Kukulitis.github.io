@@ -661,6 +661,7 @@ body:not(.touch) .srow2.to{display:none}
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="shake"></i></div><div class="stx"><b>Screen shake</b><small>Camera shake on explosions and hits. 0% turns it off.</small></div><label class="sl" data-sl="shk" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="shk"><output></output></label></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="bolt"></i></div><div class="stx"><b>Glow</b><small>How strongly lights bloom: shots, engines, explosions, magma and black holes.</small></div><label class="sl" data-sl="blm" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="blm"><output></output></label></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Gravitational lensing</b><small>Black holes bend the space behind them. Off on Fast quality.</small></div><label class="sl" data-sl="lens" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="lens"><output></output></label></div>
+<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="bolt"></i></div><div class="stx"><b>Dynamic lights</b><small>Shots, explosions and engines light up asteroids and ships. Off on Fast quality.</small></div><label class="sl" data-sl="dyn" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="dyn"><output></output></label></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="bolt"></i></div><div class="stx"><b>Light rays</b><small>Beams and shadows in the dust around black holes. Off on Fast quality.</small></div><label class="sl" data-sl="vol" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="vol"><output></output></label></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>3D ships and orbs</b><small>Real lit 3D models. Flat uses the old drawn look.</small></div><div class="opts sopt" data-set="m3d"><button data-v="on">3D</button><button data-v="off">Flat</button></div></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Asteroid surfaces</b><small>PBR lights rock, metal, ice and glass like real materials. Fast quality always uses Simple.</small></div><div class="opts sopt" data-set="pbr"><button data-v="on">PBR</button><button data-v="off">Simple</button></div></div>
@@ -807,7 +808,7 @@ body:not(.touch) .srow2.to{display:none}
 <script>
 'use strict';
 // Versioning: next version -> next whole number (4.00), sub version -> +0.01 (3.01)
-const VERSION = '4.66';
+const VERSION = '4.67';
 const TAU = Math.PI * 2;
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
@@ -954,7 +955,7 @@ let save = { abil: {}, abTry: {}, seen: { k: {}, b: {} }, upv: 3, dust: 0, up: {
 const SAVE0 = JSON.stringify(save);
 let lastPacked = '';
 // V4.53 settings: device options with defaults
-const OPT0 = { vm: 100, vmu: 100, vfx: 100, shk: 100, fls: 100, fps: false, lk: 100, ret: 100, stk: 100, vib: true, bgd: 100, pbr: true, blm: 100, vol: 100, look: 'cinema', grn: 100, bars: true, ao: 100, m3d: true, lens: 100, tab: 'audio' };
+const OPT0 = { vm: 100, vmu: 100, vfx: 100, shk: 100, fls: 100, fps: false, lk: 100, ret: 100, stk: 100, vib: true, bgd: 100, pbr: true, blm: 100, vol: 100, look: 'cinema', grn: 100, bars: true, ao: 100, m3d: true, lens: 100, dyn: 100, tab: 'audio' };
 const O = k => { const o = save.opt || (save.opt = {}); return o[k] ?? OPT0[k]; };
 function loadSave() {
   try {
@@ -1125,7 +1126,7 @@ uniform mat3 uR; uniform float uS, uPersp, uThr; out vec3 vN, vO, vW; flat out f
 void main(){ vec3 p=aP; if(aM>6.5) p.x = -9. + (p.x+9.)*uThr; vO=p; vec3 w=uR*p; vN=uR*aN; vW=w; vM=aM; gl_Position=vec4(w.x*uS,-w.y*uS,-w.z*.012,1.-w.z*uPersp); }`;
 const F3S = `#version 300 es
 precision highp float; in vec3 vN, vO, vW; flat in float vM; out vec4 o;
-uniform vec3 uFill,uA,uB,uCock,uEng,uKey,uRim,uL; uniform float uT,uFx,uPods,uGain,uFlash,uThr;
+uniform vec3 uFill,uA,uB,uCock,uEng,uKey,uRim,uL; uniform float uT,uFx,uPods,uGain,uFlash,uThr; uniform vec3 uDL[3],uDC[3];
 float h1(vec3 p){ p=fract(p*.3183+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
 float ns(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(h1(i),h1(i+vec3(1,0,0)),f.x),mix(h1(i+vec3(0,1,0)),h1(i+vec3(1,1,0)),f.x),f.y),mix(mix(h1(i+vec3(0,0,1)),h1(i+vec3(1,0,1)),f.x),mix(h1(i+vec3(0,1,1)),h1(i+1.),f.x),f.y),f.z); }
 float fb(vec3 p){ return ns(p)*.55+ns(p*2.1)*.28+ns(p*4.3)*.17; }
@@ -1163,6 +1164,7 @@ void main(){
   float nl=max(dot(N,uL),0.); vec3 H=normalize(uL+V); float a=ro*ro,a2=a*a,nh=max(dot(N,H),0.),d=nh*nh*(a2-1.)+1.; float D=a2/(3.1416*d*d+1e-4);
   vec3 f0=mix(vec3(.04),alb,me); if(vM>1.5&&vM<2.5) f0=vec3(.12); vec3 F=f0+(1.-f0)*pow(1.-max(N.z,0.),5.);
   vec3 R=reflect(-V,N); vec3 c=alb*(1.-me)*(nl*uKey*1.25+.05)+alb*me*.06+uKey*nl*F*min(D*.25,5.)+env(R,ro)*F*1.35;
+  for(int i=0;i<3;i++){ float dl=max(dot(N,uDL[i]),0.); vec3 dh=normalize(uDL[i]+V); float dn=max(dot(N,dh),0.),dd=dn*dn*(a2-1.)+1.; c+=uDC[i]*dl*((alb+.02)*1.4+F*min(a2/(3.1416*dd*dd+1e-4)*.25,4.)); }
   c+=uRim*pow(1.-N.z,3.)*.22; c+=em; c=mix(c,vec3(1.6),uFlash);
   c=c*(2.51*c+.03)/(c*(2.43*c+.59)+.14); c=pow(clamp(c,0.,1.),vec3(1./2.05)); c=clamp(mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.1),0.,1.); o=vec4(c*al,al); }`;
 const V3O = `#version 300 es
@@ -1294,6 +1296,7 @@ function ship3D(c, sk, ang, k, t, pods) {
   const la = W_.la == null ? -2.2 : W_.la, el = W_.el == null ? 0.75 : W_.el, L = [Math.cos(la) * Math.cos(el), Math.sin(la) * Math.cos(el), Math.sin(el)];
   g.uniform3fv(u.uL, L); g.uniform3fv(u.uFill, rgb3(sk.fill, t)); g.uniform3fv(u.uA, rgb3(sk.stroke, t, 0)); g.uniform3fv(u.uB, rgb3(sk.stroke, t, 9)); g.uniform3fv(u.uCock, rgb3(sk.cockpit === '#000000' ? '#201008' : sk.cockpit, t)); g.uniform3fv(u.uEng, rgb3(Array.isArray(sk.eng) ? sk.eng[0] : sk.eng, t, 0));
   g.uniform3fv(u.uKey, W_.key || [2.5, 2.4, 2.3]); g.uniform3fv(u.uRim, W_.rim || [0.35, 0.55, 1]); g.uniform1f(u.uT, t % 1000); g.uniform1f(u.uFx, FX3[sk.fx] || 0); g.uniform1f(u.uPods, pods ? 1 : 0); g.uniform1f(u.uGain, (sk.fx ? 1.05 : 0.5) * (W_.thumb ? 1.35 : 1)); g.uniform1f(u.uFlash, W_.flash || 0);
+  const dy = W_.dyn; g.uniform3fv(u['uDL[0]'], dy ? dy.d : [0, 0, 1, 0, 0, 1, 0, 0, 1]); g.uniform3fv(u['uDC[0]'], dy ? dy.c : [0, 0, 0, 0, 0, 0, 0, 0, 0]);
   const th = W_.thr == null ? 0.55 : W_.thr; g.uniform1f(u.uThr, Math.max(0.01, th * (0.9 + 0.1 * Math.sin(t * 47))));
   g.drawArrays(g.TRIANGLES, 0, m.solid); if (th > 0.03) { g.depthMask(false); g.drawArrays(g.TRIANGLES, m.solid, m.n - m.solid); g.depthMask(true); }
   c.drawImage(r.cv, 0, r.size - px, px, px, -half, -half, half * 2, half * 2); return true;
@@ -1941,7 +1944,7 @@ function burst(x, y, n, col, spd, life, size, g = 0.3) {
     part(x, y, Math.cos(a) * s, Math.sin(a) * s, rand(0.4, 1) * life, col, rand(0.6, 1.5) * size * Math.max(1, U), g);
   }
 }
-function ring(x, y, max, col, life = 0.5, w = 3) { rings.push({ x, y, r: 0, max: max * U, col, life, maxL: life, w }); }
+function ring(x, y, max, col, life = 0.5, w = 3) { dynFlash(x, y, max, col, life); rings.push({ x, y, r: 0, max: max * U, col, life, maxL: life, w }); }
 function popText(x, y, txt, col = '#fff', size = 14) {
   if (texts.length > 6) texts.shift();
   x = clamp(x, camX - W / 2 + 70, camX + W / 2 - 70); y = clamp(y, camY - H / 2 + 90, camY + H / 2 - 60);
@@ -2085,7 +2088,7 @@ function pbrMaps(q) {
   const v = q.v, m = amat(q), T = q.tx, R = T.R, half = q.spr.half, ts = Math.min(DPR, 1.5), S = Math.max(8, Math.ceil(half * 2 * ts)), N = S * S;
   let P = PMAT[v];
   if (!P) { const c = hexRgb(q.tc || '#8a7a70').split(',').map(Number), g = (c[0] + c[1] + c[2]) / 3; P = { lo: c.map(x => (x * 0.4 + g * 0.6) * 0.42), hi: c.map(x => Math.min(200, (x * 0.42 + g * 0.58) * 1.18 + 14)), ro: 0.88, me: 0, bp: 1.1, tr: 0, en: 0.12 }; }
-  if (pbrCv.width < S) pbrCv.width = pbrCv.height = S;
+  if (pbrCv.width < S || pbrCv.height < S) pbrCv.width = pbrCv.height = Math.max(S, 160);
   const X = pbrX, line = p => { X.beginPath(); p.forEach(([x, y], i) => i ? X.lineTo(x, y) : X.moveTo(x, y)); };
   const start = () => { X.setTransform(1, 0, 0, 1, 0, 0); X.globalCompositeOperation = 'source-over'; X.clearRect(0, 0, S, S); X.setTransform(ts, 0, 0, ts, S / 2, S / 2); X.lineJoin = X.lineCap = 'round'; };
   start(); line(q.pts); X.closePath(); X.fillStyle = '#fff'; X.fill();
@@ -2213,6 +2216,57 @@ function pbrIdle() {
   if (!pbrOn() || pbrT <= 0) return;
   for (const a of asts) { const q = a.mesh || a; if (!q.mesh && !a.mesh && !onScr(a.x, a.y, 200)) continue; if (!q.spr) continue; const p = q.pb; if (p && p.lc === pbrCol() && p.n >= PBR_A) continue; for (let k = 0; k < PBR_A; k++) { if (!pbrBake(q, k)) return; if (pbrT <= 0) return; } }
 }
+// ================= DYNAMIC LIGHTS (V4.67) =================
+// everything that gives off light also lights what is next to it. A rock already has a picture of itself lit from every
+// side, so a passing shot simply adds the picture for its own direction, in its own colour, fading with distance.
+let dynL = [], dynX = []; const dyC = document.createElement('canvas'), dyX = dyC.getContext('2d');
+function dynFlash(x, y, r, col, life) { if (O('dyn') > 0 && dynX.length < 40) dynX.push({ x, y, col, r: r * 3 * U + 130 * U, t0: rtime, life: Math.max(0.25, life * 1.3), i: Math.min(3.4, 1.5 + r / 60) }); }
+const q16 = c => c.split(',').map(v => Math.min(255, Math.round(v / 12) * 12)).join(',');
+function dynCollect() {
+  dynL.length = 0; const amt = O('dyn') / 100; if (amt <= 0 || gfxTier() > 1 || (mode !== 'play' && mode !== 'clear')) { dynX.length = 0; return; }
+  const add = (x, y, r, col, i, bg, src) => { if (onScr(x, y, r) && dynL.length < 140) dynL.push({ x, y, r, col, i: i * amt, bg: (bg || 0) * amt, src }); };
+  for (let k = dynX.length - 1; k >= 0; k--) { const e = dynX[k], f = 1 - (rtime - e.t0) / e.life; if (f <= 0 || f > 1.01) { dynX.splice(k, 1); continue; } add(e.x, e.y, e.r * (0.8 + 0.2 * f), e.col, e.i * f, 0.3 * f * f); }
+  if (bw) { const f = Math.max(0, 1 - bw.r / bw.max); add(bw.x, bw.y, 720 * U, '180,110,255', 3 * f, 0.3 * f); }
+  if (ship && ship.thr > 0.05) { const fl = 0.85 + 0.15 * Math.sin(rtime * 47); add(ship.x - Math.cos(ship.ang) * 14 * U, ship.y - Math.sin(ship.ang) * 14 * U, 150 * U, trailCol(), 1.3 * ship.thr * fl, 0.1 * ship.thr * fl, ship); }
+  if (mp) for (const id in mp.peers) { const P = mp.peers[id]; if (P.alive) add(P.x - Math.cos(P.ang) * 14 * U, P.y - Math.sin(P.ang) * 14 * U, 105 * U, P.col || '200,150,255', 0.5, 0.06, P); }
+  if (boss && boss.t0 != null) add(boss.x, boss.y, boss.R * 4.5, TH.boss, 0.8 + 0.15 * Math.sin(time * 5), 0.1, boss);
+  if (boss) for (const b of boss.beams) if (b.st !== 'aim') for (let s = 1; s < 9; s++) add(boss.x + Math.cos(b.a) * s * 130 * U, boss.y + Math.sin(b.a) * s * 130 * U, 150 * U, TH.boss, 1.1, 0.07);
+  if (beamPath) for (let k = 0, d = 0; k < beamPath.length - 3; k += 2) { d += Math.hypot(beamPath[k + 2] - beamPath[k], beamPath[k + 3] - beamPath[k + 1]); if (d > 75 * U) { d = 0; add(beamPath[k], beamPath[k + 1], 130 * U, '130,210,255', 0.9, 0.05); } }
+  for (const m of missiles) add(m.x, m.y, 85 * U, '255,150,70', 0.8);
+  const bs = BS(), bc = /^\d+,\d+,\d+$/.test(bs.col || '') ? bs.col : '200,230,255', bi = bs.rar === 'basic' ? 0.45 : 0.75; for (const b of bullets) add(b.x, b.y, 120 * U, bc, bi * 1.5);
+  for (const b of ebullets) add(b.x, b.y, 145 * U, b.fc.slice(4, -1), 1.5, 0.05);
+  for (const a of asts) { if (a.v === 'ember') add(a.x, a.y, a.R * 3.2, '255,120,40', 0.5, 0, a); else if (a.v === 'ion') add(a.x, a.y, a.R * 2.8, '90,210,255', 0.35, 0, a); else if (a.v === 'dark') add(a.x, a.y, a.R * 2.8, '230,70,210', 0.35, 0, a); }
+  for (const d of drones) if (!d.dead) add(d.x, d.y, d.st === 'aim' || d.st === 'wind' ? 170 * U : 80 * U, (DK[d.kind] || DK.drone).c, d.st === 'aim' || d.st === 'wind' ? 0.9 : 0.35, 0, d);
+  if (gmode === 'world' && ow) for (const o of owOrbs) if (!ow.taken[o.ck]) add(o.x, o.y, 95 * U, (OTYPE[o.t] || OTYPE.a).c, 0.45);
+  // the light also catches the dust behind it
+  let n = 0; ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (const l of dynL) { if (l.bg < 0.01 || ++n > 24) continue; const col = q16(l.col), c = stamp('dl' + col, 32, X => { const G = X.createRadialGradient(0, 0, 0, 0, 0, 32); for (const [t, v] of [[0, 1], [0.2, 0.62], [0.45, 0.25], [0.75, 0.06], [1, 0]]) G.addColorStop(t, `rgba(${col},${v})`); X.fillStyle = G; X.fillRect(-32, -32, 64, 64); }), R = l.r * 1.15; ctx.globalAlpha = Math.min(1, l.bg); ctx.drawImage(c, l.x - R, l.y - R, R * 2, R * 2); }
+  ctx.restore();
+}
+// the strongest few lights reaching a point
+function dynNear(x, y, R, max, skip) {
+  const out = []; for (const l of dynL) { if (l.src === skip && skip) continue; const dx = l.x - x, dy = l.y - y, d2 = dx * dx + dy * dy, m = l.r + R; if (d2 > m * m) continue; const d = Math.sqrt(d2), f = 1 - Math.max(0, d - R * 0.6) / (m - R * 0.6), p = l.i * f * f; if (p > 0.035) out.push({ l, p, dx, dy, d }); }
+  if (out.length > max) { out.sort((a, b) => b.p - a.p); out.length = max; } return out;
+}
+function dynRock(a) {
+  if (!dynL.length || (gmode === 'world' && ow && ow.wb) || !onScr(a.x, a.y, a.R)) return;
+  const N = dynNear(a.x, a.y, a.R, gfxTier() ? 1 : 3, a); if (!N.length) return;
+  const Q = a.mesh || a, S = Q.spr, p = pbrOn() && Q.pb && Q.pb.cv ? Q.pb : null; if (!S) return;
+  const half = p ? p.half : S.half, n = p ? p.S : S.c.width, ts = n / (half * 2), kx = a.mesh ? a.kx : 1, ky = a.mesh ? a.ky : 1, c = Math.cos(a.rot), s = Math.sin(a.rot), X = dyX;
+  if (dyC.width < n || dyC.height < n) dyC.width = dyC.height = n;
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.translate(a.x, a.y); ctx.rotate(a.rot); ctx.scale(kx, ky);
+  for (const { l, p: pw_, dx, dy } of N) {
+    const ux = (dx * c + dy * s) / kx, uy = (-dx * s + dy * c) / ky; let sx = 0, sy = 0, img = S.c; // light in the rock's own space
+    if (p) { const k0 = Math.round((Math.atan2(uy, ux) / TAU + 1) % 1 * PBR_A) % PBR_A; let k = -1; for (let i = 0; i <= PBR_A / 2 && k < 0; i++) for (const q of [(k0 + i) % PBR_A, (k0 - i + PBR_A) % PBR_A]) if (p.have[q]) { k = q; break; } if (k < 0) continue; img = p.cv; sx = (k % 4) * n; sy = (k >> 2) * n; }
+    X.globalCompositeOperation = 'source-over'; X.globalAlpha = 1; X.clearRect(0, 0, n, n); X.drawImage(img, sx, sy, n, n, 0, 0, n, n);
+    X.globalCompositeOperation = 'multiply'; const gx = n / 2 + ux * ts, gy = n / 2 + uy * ts, gr = (l.r + a.R * 0.7) / Math.max(0.2, Math.abs(kx)) * ts, G = X.createRadialGradient(gx, gy, 0, gx, gy, gr), cc = l.col.split(',').map(Number), mx = Math.max(...cc, 1), g = v => `rgb(${cc.map(q => q / mx * 255 * v | 0)})`;
+    G.addColorStop(0, g(1)); G.addColorStop(0.4, g(0.72)); G.addColorStop(0.75, g(0.26)); G.addColorStop(1, '#000'); X.fillStyle = G; X.fillRect(0, 0, n, n);
+    X.globalCompositeOperation = 'destination-in'; X.drawImage(img, sx, sy, n, n, 0, 0, n, n);
+    for (let e = Math.min(2.2, pw_ * 2.6) * (a.v === 'ice' || a.v === 'comet' ? 0.5 : 0.85); e > 0.02; e -= 1) { ctx.globalAlpha = Math.min(1, e); ctx.drawImage(dyC, 0, 0, n, n, -half, -half, half * 2, half * 2); }
+  }
+  ctx.restore();
+}
+function dynShip(o) { const N = dynNear(o.x, o.y, 14 * U, 3, o), d = [], c = []; for (let i = 0; i < 3; i++) { const q = N[i]; if (!q) { d.push(0, 0, 1); c.push(0, 0, 0); continue; } const h = 26 * U, l = Math.hypot(q.dx, q.dy, h) || 1; d.push(q.dx / l, q.dy / l, h / l); rgb3(q.l.col, 0).forEach(v => c.push(v * q.p * 9)); } return { d, c }; }
 // ================= AMBIENT OCCLUSION (V4.62) =================
 // besides the creases baked into each surface: things block soft light from whatever is right next to them. aoGround()
 // puts a soft dark halo behind everything, aoNear() darkens the side of a rock that faces a neighbour.
@@ -7386,7 +7440,7 @@ function flyPose(o) {
     o._r3 = lerp(o._r3 || 0, want, Math.min(1, dt * 9)); o._ra = o.ang; o._rt = rtime;
   }
   const lx = lensX + camX - W / 2, ly = lensY + camY - H / 2;
-  return { roll: o._r3, la: Math.atan2(ly - o.y, lx - o.x), el: 0.55, thr: o.thr == null ? 0.6 : 0.12 + 0.95 * o.thr, key: [6.4, 6.2, 6], thumb: 1, rim: rgb3(TH.glow[0], 0).map(v => v * 1.6 + 0.25) };
+  return { roll: o._r3, la: Math.atan2(ly - o.y, lx - o.x), el: 0.55, thr: o.thr == null ? 0.6 : 0.12 + 0.95 * o.thr, key: [6.4, 6.2, 6], thumb: 1, dyn: dynShip(o), rim: rgb3(TH.glow[0], 0).map(v => v * 1.6 + 0.25) };
 }
 function drawShip() {
   const s = ship, k = U;
@@ -8278,8 +8332,8 @@ function draw() {
   for (const p of pickups) drawPickup(p);
   if (tut && tut.bc) drawBeacon(tut.bc);
   if (pw.well > 0) drawWell();
-  aoGround();
-  for (const a of asts) { drawAst(a); aoNear(a); }
+  dynCollect(); aoGround();
+  for (const a of asts) { drawAst(a); aoNear(a); dynRock(a); }
   pbrIdle();
   for (const d of drones) { if (d.mini) drawMini(d); else { drawDrone(d); droneHp(d); } }
   if (boss) drawBoss(boss);
