@@ -660,6 +660,7 @@ body:not(.touch) .srow2.to{display:none}
 <div class="sgt">Effects</div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="shake"></i></div><div class="stx"><b>Screen shake</b><small>Camera shake on explosions and hits. 0% turns it off.</small></div><label class="sl" data-sl="shk" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="shk"><output></output></label></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="bolt"></i></div><div class="stx"><b>Glow</b><small>How strongly lights bloom: shots, engines, explosions, magma and black holes.</small></div><label class="sl" data-sl="blm" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="blm"><output></output></label></div>
+<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Gravitational lensing</b><small>Black holes bend the space behind them. Off on Fast quality.</small></div><label class="sl" data-sl="lens" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="lens"><output></output></label></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="bolt"></i></div><div class="stx"><b>Light rays</b><small>Beams and shadows in the dust around black holes. Off on Fast quality.</small></div><label class="sl" data-sl="vol" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="vol"><output></output></label></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>3D ships and orbs</b><small>Real lit 3D models. Flat uses the old drawn look.</small></div><div class="opts sopt" data-set="m3d"><button data-v="on">3D</button><button data-v="off">Flat</button></div></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Asteroid surfaces</b><small>PBR lights rock, metal, ice and glass like real materials. Fast quality always uses Simple.</small></div><div class="opts sopt" data-set="pbr"><button data-v="on">PBR</button><button data-v="off">Simple</button></div></div>
@@ -806,7 +807,7 @@ body:not(.touch) .srow2.to{display:none}
 <script>
 'use strict';
 // Versioning: next version -> next whole number (4.00), sub version -> +0.01 (3.01)
-const VERSION = '4.65';
+const VERSION = '4.66';
 const TAU = Math.PI * 2;
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
@@ -953,7 +954,7 @@ let save = { abil: {}, abTry: {}, seen: { k: {}, b: {} }, upv: 3, dust: 0, up: {
 const SAVE0 = JSON.stringify(save);
 let lastPacked = '';
 // V4.53 settings: device options with defaults
-const OPT0 = { vm: 100, vmu: 100, vfx: 100, shk: 100, fls: 100, fps: false, lk: 100, ret: 100, stk: 100, vib: true, bgd: 100, pbr: true, blm: 100, vol: 100, look: 'cinema', grn: 100, bars: true, ao: 100, m3d: true, tab: 'audio' };
+const OPT0 = { vm: 100, vmu: 100, vfx: 100, shk: 100, fls: 100, fps: false, lk: 100, ret: 100, stk: 100, vib: true, bgd: 100, pbr: true, blm: 100, vol: 100, look: 'cinema', grn: 100, bars: true, ao: 100, m3d: true, lens: 100, tab: 'audio' };
 const O = k => { const o = save.opt || (save.opt = {}); return o[k] ?? OPT0[k]; };
 function loadSave() {
   try {
@@ -1311,6 +1312,84 @@ function orb3D(c, r, kind, a, b, t, power, share) {
   if (share) { let h = orbCache.get(key); if (!h) { if (orbCache.size > 24) orbCache.clear(); h = { c: document.createElement('canvas') }; h.x = h.c.getContext('2d'); orbCache.set(key, h); } if (h.c.width !== px) h.c.width = h.c.height = px; h.x.globalCompositeOperation = 'copy'; h.x.drawImage(R.cv, 0, R.size - px, px, px, 0, 0, px, px); h.f = rtime; c.drawImage(h.c, -r * 2, -r * 2, r * 4, r * 4); }
   else c.drawImage(R.cv, 0, R.size - px, px, px, -r * 2, -r * 2, r * 4, r * 4);
   return true;
+}
+// ================= GRAVITATIONAL LENSING (V4.66) =================
+// light passing a mass M at distance r is bent, so what you see at r really sits at r - E^2 / r (E = Einstein radius).
+// The finished background around each hole goes through a shader that applies exactly that. Real objects are never
+// moved, that would make you miss; they only show up as bent ghost images inside the ring.
+const FLN = `#version 300 es
+precision highp float; in vec2 p; out vec4 o; uniform sampler2D uT0,uT1; uniform vec3 uC,uN; uniform vec2 uCam; uniform float uE,uR,uH,uS,uTm,uSpin,uWr,uWa,uObj,uPx;
+float h2(vec2 q){ q=fract(q*vec2(123.34,456.21)); q+=dot(q,q+45.32); return fract(q.x*q.y); }
+float ns(vec2 q){ vec2 i=floor(q),f=fract(q); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+1.),f.x),f.y); }
+float fb(vec2 q){ float s=0.,a=.5; for(int i=0;i<4;i++){ s+=a*ns(q); q=mat2(.8,.6,-.6,.8)*q*2.03+3.1; a*=.5; } return s; }
+vec3 stars(vec2 q,float cs,float th){ vec2 g=q/cs,i=floor(g),f=fract(g)-.5; float h=h2(i); vec2 c=(vec2(h2(i+7.1),h2(i+3.7))-.5)*.7; float d=length(f-c)*cs; float b=step(th,h)*(h-th)/(1.-th); return mix(vec3(.75,.86,1.),vec3(1.,.88,.72),h2(i+9.))*b*exp(-d*d/(uPx*uPx*1.1)); }
+void main(){
+  vec2 P=p*.5*uR; float r=max(length(P),1e-3); vec2 d=P/r,q=P; float w=smoothstep(uR,uR*.6,r),gain=1.,b=r;
+  if(uWa>0.){ float x=(r-uWr)/(uR*.075); q=P-d*sin(x*2.2)*exp(-x*x)*uWa; gain=1.+cos(x*2.2)*exp(-x*x)*.35*min(1.,uWa*.05); }
+  else {
+    b=r-uS*uE*uE/r*w; float a=uSpin*uE*uE/(r*r+uE*uE*.25)*w,c=cos(a),s=sin(a); vec2 dd=mat2(c,s,-s,c)*d; q=dd*b;
+    float u4=pow(uE/r,4.); if(uS>0.) gain=mix(1.,min(1./max(abs(1.-u4),.05),3.),.6*w); }
+  vec2 uv=.5+q/(2.*uR); vec3 col=texture(uT0,clamp(uv,.002,.998)).rgb*gain;
+  if(uWa<=0.){
+    vec2 wq=q+uCam*.12; float near=smoothstep(uE*4.,uE*1.15,r); // faint far galaxies, so there is something to bend
+    vec3 far=stars(wq,uPx*15.,.72)*.55+stars(wq+91.,uPx*27.,.8)*.9; float f=fb(wq/(uE*.62)),f2=fb(wq/(uE*.2)+f*3.); far+=mix(uN,uC,f2)*pow(f*f2*1.75,3.)*.42;
+    col+=far*near*min(gain,1.8)*smoothstep(uH*.9,uH*1.5,r);
+    float in1=smoothstep(uE*1.03,uE*.9,r)*smoothstep(uH*.95,uH*1.25,r)*uObj; if(in1>0.){ vec4 g=texture(uT1,clamp(uv,.002,.998)); col=mix(col,col*(1.-g.a)+g.rgb,in1*.6); }
+    float an=atan(P.y,P.x),k=(r-uE)/(uE*.03); if(uS>0.) col+=mix(uC,vec3(1.),.4)*exp(-k*k)*(.05+.22*pow(fb(vec2(cos(an),sin(an))*2.2+uTm*.05),2.)); }
+  float al=uWa>0.?smoothstep(uR,uR*.9,r)*exp(-pow((r-uWr)/(uR*.17),2.)):smoothstep(uR,uR*.72,r); o=vec4(col*al,al); }`;
+let LN = null, lnTry = false; const lnA = document.createElement('canvas'), lxA = lnA.getContext('2d'), lnO = document.createElement('canvas'), lxO = lnO.getContext('2d');
+function lensGL() {
+  if (lnTry) return LN && LN.ok ? LN : null; lnTry = true;
+  try {
+    const c = document.createElement('canvas'), g = c.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !window.EH_GL_ANY }); if (!g) return null;
+    const init = () => {
+      const p = g.createProgram(); for (const [t, s] of [[g.VERTEX_SHADER, V3O], [g.FRAGMENT_SHADER, FLN]]) { const h = g.createShader(t); g.shaderSource(h, s); g.compileShader(h); if (!g.getShaderParameter(h, g.COMPILE_STATUS)) { console.warn('lens shader', g.getShaderInfoLog(h)); return false; } g.attachShader(p, h); }
+      g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) return false; g.useProgram(p); LN.u = {}; for (let i = 0, n = g.getProgramParameter(p, g.ACTIVE_UNIFORMS); i < n; i++) { const a = g.getActiveUniform(p, i); LN.u[a.name] = g.getUniformLocation(p, a.name); }
+      g.bindVertexArray(g.createVertexArray()); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
+      LN.t = [0, 1].map(i => { const t = g.createTexture(); g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, t); for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D, k, v); return t; });
+      g.uniform1i(LN.u.uT0, 0); g.uniform1i(LN.u.uT1, 1); g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL, true); g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); return true;
+    };
+    LN = { c, g, ok: false }; LN.ok = init(); c.addEventListener('webglcontextlost', e => { e.preventDefault(); LN.ok = false; }); c.addEventListener('webglcontextrestored', () => { LN.ok = init(); });
+  } catch (e) { LN = null; }
+  return LN && LN.ok ? LN : null;
+}
+const lensOn = () => O('lens') > 0 && gfxTier() < 2 && mode !== 'warp' && !!lensGL();
+// everything near the hole that could throw a bent image, in the same square as the background
+function lensGhosts(x, y, R, n) {
+  if (lnO.width !== n) lnO.width = lnO.height = n; const g = lxO, q = n / (2 * R); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, n, n); g.setTransform(q, 0, 0, q, n / 2 - x * q, n / 2 - y * q); let any = false;
+  const near = (o, r) => (o.x - x) ** 2 + (o.y - y) ** 2 < (R + r) ** 2;
+  for (const a of asts) {
+    if (!near(a, a.R)) continue; const Q = a.mesh || a, S = Q.spr, p = Q.pb; if (!S) continue; any = true; g.save(); g.translate(a.x, a.y); g.rotate(a.rot); if (a.mesh) g.scale(a.kx, a.ky);
+    const la = Math.atan2(CY - a.y, CX - a.x) - a.rot, k = Math.round((Math.atan2(Math.sin(la), Math.cos(la) * (a.mesh && a.kx < 0 ? -1 : 1)) / TAU + 1) % 1 * PBR_A) % PBR_A;
+    if (p && p.have[k] && pbrOn()) g.drawImage(p.cv, (k % 4) * p.S, (k >> 2) * p.S, p.S, p.S, -p.half, -p.half, p.half * 2, p.half * 2); else g.drawImage(S.c, -S.half, -S.half, S.half * 2, S.half * 2); g.restore();
+  }
+  for (const d of drones) if (!d.dead && near(d, d.R)) { any = true; g.save(); drawDrone(d, g); g.restore(); }
+  if (boss && boss.t0 != null && !boss.beams.length && near(boss, boss.R)) { any = true; g.save(); drawBoss(boss, g); g.restore(); }
+  if (ship && near(ship, 20)) { any = true; const o = shipPose; shipPose = flyPose(ship); g.save(); drawShipModel(g, SK(), ship.x, ship.y, ship.ang, U, rtime, false); g.restore(); shipPose = o; }
+  for (const b of ebullets) if (near(b, 9)) { any = true; g.fillStyle = b.fc; g.beginPath(); g.arc(b.x, b.y, Math.max(3.2, b.R), 0, TAU); g.fill(); }
+  g.fillStyle = `rgb(${TH.ring})`; for (const b of bullets) if (near(b, 9)) { any = true; g.beginPath(); g.arc(b.x, b.y, 2.4, 0, TAU); g.fill(); }
+  return any;
+}
+function drawLens() {
+  if (!lensOn()) return; const L = lensGL(), g = L.g, u = L.u, amt = O('lens') / 100, world = gmode === 'world' && ow && mode === 'play', list = [];
+  const M = ctx.getTransform(), cap = LOW ? 512 : 1024;
+  if (world) { for (const h of owHoles) { if (h.big && ow.wb) continue; const E = h.rh * (h.big ? 1.85 : 2.3) * Math.sqrt(amt), R = Math.min(E * 4, Math.max(E * 1.9, 620)); if (Math.abs(h.x - camX) < W / 2 + R && Math.abs(h.y - camY) < H / 2 + R) list.push({ x: h.x, y: h.y, E, R, h: h.rh, s: h.white ? -0.6 : 1, d: Math.hypot(h.x - camX, h.y - camY) }); } if (ow.wb && !ow.wb.out && ow.wb.k === 'a') { const E = ow.wb.o.R * 1.7 * Math.sqrt(amt); list.push({ x: 0, y: 0, E, R: Math.max(E * 2, 600), h: ow.wb.o.R, s: 1, d: 0 }); } }
+  else { const E = rh * 3.5 * Math.sqrt(amt); list.push({ x: CX, y: CY, E, R: E * 4.2, h: rh, s: 1, d: 0 }); }
+  list.sort((a, b) => a.d - b.d); list.length = Math.min(list.length, gfxTier() ? 1 : 3);
+  if (bw && bw.r < bw.max) list.push({ x: bw.x, y: bw.y, E: 1, R: Math.min(620, bw.max * 1.15), h: 0, s: 0, wr: bw.r, wa: 26 * U * amt * (1 - bw.r / bw.max) });
+  for (const l of list) {
+    const sx = l.x - camX + W / 2, sy = l.y - camY + H / 2; if (sx < -l.R || sy < -l.R || sx > W + l.R || sy > H + l.R) continue;
+    // whole device pixels, so nothing blurs where the square meets the rest of the picture
+    const D = Math.ceil(l.R * 2 * DPR), n = Math.min(cap, D), X = Math.round(sx * DPR + M.e - D / 2), Y = Math.round(sy * DPR + M.f - D / 2);
+    if (lnA.width !== n) lnA.width = lnA.height = n; lxA.globalCompositeOperation = 'source-over'; lxA.fillStyle = '#000'; lxA.fillRect(0, 0, n, n); lxA.drawImage(cv, X, Y, D, D, 0, 0, n, n);
+    if (L.c.width !== n) L.c.width = L.c.height = n; g.viewport(0, 0, n, n);
+    const on = Math.min(512, n), obj = !l.wa && l.s > 0 && mode === 'play' && lensGhosts(l.x, l.y, l.R, on);
+    g.activeTexture(g.TEXTURE0); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, lnA); if (obj) { g.activeTexture(g.TEXTURE1); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, lnO); }
+    const c3 = s => s.split(',').map(v => v / 255); g.uniform3fv(u.uC, c3(TH.glow[0])); g.uniform3fv(u.uN, c3((TH.neb && TH.neb[0]) || TH.glow[1]));
+    g.uniform2f(u.uCam, camX, -camY); g.uniform1f(u.uE, l.E); g.uniform1f(u.uR, l.R); g.uniform1f(u.uH, l.h); g.uniform1f(u.uS, l.s); g.uniform1f(u.uTm, rtime % 1000); g.uniform1f(u.uSpin, 0.3); g.uniform1f(u.uWr, l.wr || 0); g.uniform1f(u.uWa, l.wa || 0); g.uniform1f(u.uObj, obj ? 1 : 0); g.uniform1f(u.uPx, Math.max(1, 1.15 * l.R * 2 / n));
+    g.disable(g.BLEND); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(L.c, 0, 0, n, n, X, Y, D, D); ctx.restore();
+  }
 }
 function drawShipModel(c, sk, x, y, ang, k, t, pods) {
   const stroke = cssOf(sk.stroke, t);
@@ -2209,7 +2288,7 @@ function drawField() {
   fldN = 0;
   const amt = O('bgd') / 100 * [1, 0.8, 0.55, 0.3][gfxTier()]; if (amt <= 0 || mode === 'warp' || (gmode === 'world' && ow && ow.wb)) return;
   fldBuild(); if (!fldAtlas) return;
-  const A = fldAtlas, C = A.C, Cd = C * DPR, B = ctx.getTransform(), tE = lensE, k4 = 4 * tE * tE, sd = gmode === 'world' && ow ? ow.seed | 0 : sector * 97;
+  const A = fldAtlas, C = A.C, Cd = C * DPR, B = ctx.getTransform(), tE = lensE, k4 = lensOn() ? 0 : 4 * tE * tE, sd = gmode === 'world' && ow ? ow.seed | 0 : sector * 97;
   for (let l = 0; l < 3; l++) {
     const L = FLD[l], cs = L.cs * U, ox = camX * L.p + rtime * L.dr * U, oy = camY * L.p + rtime * L.dr * 0.35 * U;
     const x0 = Math.floor((ox - W / 2) / cs) - 1, x1 = Math.floor((ox + W / 2) / cs) + 1, y0 = Math.floor((oy - H / 2) / cs) - 1, y1 = Math.floor((oy + H / 2) / cs) + 1;
@@ -7133,14 +7212,14 @@ function drawStars() {
   }
   let lhx = CX, lhy = CY;
   if (gmode === 'world' && mode === 'play') { lhx = 1e7; lhy = 1e7; let bd = 1e18; for (const h of owHoles) { if (h.white) continue; const d = (h.x - camX) ** 2 + (h.y - camY) ** 2; if (d < bd) { bd = d; lhx = h.x; lhy = h.y; } } }
-  const tE = rh * 2.3, k4 = 4 * tE * tE, ox = lhx - camX + W / 2, oy = lhy - camY + H / 2;
+  const lz = lensOn(), tE = rh * 2.3, k4 = lz ? 0 : 4 * tE * tE, ox = lhx - camX + W / 2, oy = lhy - camY + H / 2;
   lensX = ox; lensY = oy; lensE = tE;
   for (const s of stars) {
     const rx = s.x + W / 2 - ox, ry = s.y + H / 2 - oy;
     const r = Math.hypot(rx, ry) || 0.01, q = Math.sqrt(r * r + k4);
     const ux = rx / r, uy = ry / r, u = r / tE;
     const mu = (u * u + 2) / (u * Math.sqrt(u * u + 4));
-    const m1 = Math.min(6, (mu + 1) / 2), m2 = Math.min(4, (mu - 1) / 2);
+    const m1 = lz ? 1 : Math.min(6, (mu + 1) / 2), m2 = lz ? 0 : Math.min(4, (mu - 1) / 2);
     const r1 = (r + q) / 2, r2 = (r - q) / 2;
     const tw = 0.75 + 0.25 * Math.sin(rtime * 3 + s.x);
     const sz1 = s.s * Math.sqrt(m1);
@@ -8184,7 +8263,7 @@ function draw() {
   const shk = shake * O('shk') / 100;
   if (shk > 0) ctx.translate(shk * 0.5 * (Math.sin(rtime * 61.3) + 0.5 * Math.sin(rtime * 23.7)) / 1.5, shk * 0.5 * (Math.cos(rtime * 57.1) + 0.5 * Math.cos(rtime * 19.3)) / 1.5);
   ctx.drawImage(neb, -20 + nebOX, -20 + nebOY);
-  ctx.globalCompositeOperation = 'lighter'; drawStars(); ctx.globalCompositeOperation = 'source-over'; pbrT = LOW ? 3 : 4; drawField();
+  ctx.globalCompositeOperation = 'lighter'; drawStars(); ctx.globalCompositeOperation = 'source-over'; pbrT = LOW ? 3 : 4; drawField(); drawLens();
   ctx.translate(W / 2 - camX, H / 2 - camY); worldM = ctx.getTransform();
   if (gmode === 'world' && mode === 'play') drawHoles();
   else {
