@@ -656,6 +656,7 @@ body:not(.touch) .srow2.to{display:none}
 <div class="sgt">Effects</div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="shake"></i></div><div class="stx"><b>Screen shake</b><small>Camera shake on explosions and hits. 0% turns it off.</small></div><label class="sl" data-sl="shk" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="shk"><output></output></label></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="bolt"></i></div><div class="stx"><b>Glow</b><small>How strongly lights bloom: shots, engines, explosions, magma and black holes.</small></div><label class="sl" data-sl="blm" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="blm"><output></output></label></div>
+<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="bolt"></i></div><div class="stx"><b>Light rays</b><small>Beams and shadows in the dust around black holes. Off on Fast quality.</small></div><label class="sl" data-sl="vol" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="vol"><output></output></label></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Asteroid surfaces</b><small>PBR lights rock, metal, ice and glass like real materials. Fast quality always uses Simple.</small></div><div class="opts sopt" data-set="pbr"><button data-v="on">PBR</button><button data-v="off">Simple</button></div></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Reflections</b><small>The glassy surface under the arena mirrors everything above it. Off on Fast quality.</small></div><label class="sl" data-sl="rfl" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="rfl"><output></output></label></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Background asteroids</b><small>The drifting field behind the arena. It is scenery only, you cannot hit it.</small></div><label class="sl" data-sl="bgd" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="bgd"><output></output></label></div>
@@ -800,7 +801,7 @@ body:not(.touch) .srow2.to{display:none}
 <script>
 'use strict';
 // Versioning: next version -> next whole number (4.00), sub version -> +0.01 (3.01)
-const VERSION = '4.59';
+const VERSION = '4.60';
 const TAU = Math.PI * 2;
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
@@ -947,7 +948,7 @@ let save = { abil: {}, abTry: {}, seen: { k: {}, b: {} }, upv: 3, dust: 0, up: {
 const SAVE0 = JSON.stringify(save);
 let lastPacked = '';
 // V4.53 settings: device options with defaults
-const OPT0 = { vm: 100, vmu: 100, vfx: 100, shk: 100, fls: 100, fps: false, lk: 100, ret: 100, stk: 100, vib: true, bgd: 100, pbr: true, rfl: 100, blm: 100, tab: 'audio' };
+const OPT0 = { vm: 100, vmu: 100, vfx: 100, shk: 100, fls: 100, fps: false, lk: 100, ret: 100, stk: 100, vib: true, bgd: 100, pbr: true, rfl: 100, blm: 100, vol: 100, tab: 'audio' };
 const O = k => { const o = save.opt || (save.opt = {}); return o[k] ?? OPT0[k]; };
 function loadSave() {
   try {
@@ -5121,7 +5122,7 @@ function drawWbBody() {
 function drawWbBar(W, H, touch) {
   const B = ow.wb, o = B.o, rem = Math.max(0, (B.end - performance.now()) / 1000), w = Math.min(560, W * 0.62), x = W / 2 - w / 2, y = touch ? 50 : 12, f = clamp(o.hp / o.max, 0, 1);
   ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = B.k === 'a' ? 'rgba(0,0,0,0.35)' : 'rgba(255,240,210,0.05)';
+  const pw_ = Math.min(W - 12, Math.max(w + 28, touch ? 330 : 470)); ctx.fillStyle = B.k === 'a' ? 'rgba(6,2,14,0.5)' : 'rgba(24,16,6,0.72)'; ctx.beginPath(); ctx.roundRect(W / 2 - pw_ / 2, y - 7, pw_, 58, 12); ctx.fill();
   ctx.font = `700 ${touch ? 11 : 13}px ${FONT}`; ctx.fillStyle = `rgb(${B.col})`; spaced(B.name.toUpperCase() + '   ·   STAGE ' + B.stage + ' / 3', W / 2, y + 7, 2.4, 'center');
   const by = y + 18, bh = 9;
   ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillRect(x - 2, by - 2, w + 4, bh + 4);
@@ -7552,6 +7553,67 @@ function gfxWatch(ms) {
     gfxAuto++; gfxLastDrop = rtime; gfxSlowT = 0; gfxEma = 17; resize();
   } else if (gfxFastT > 25 && gfxAuto > 0 && !gfxNoUp) { gfxAuto--; gfxLastDrop = rtime; gfxFastT = 0; resize(); }
 }
+// ================= VOLUMETRIC LIGHT (V4.60) =================
+// thin dust fills the arena, so light is visible on its way through it. Per light: start with everything lit, punch out
+// whatever blocks light, then average the picture along the direction to the light (6 zoom passes = 64 samples per
+// pixel). What is left of each pixel is how much of its path is unblocked: that gives the shafts and shadows.
+const vA = document.createElement('canvas'), vB = document.createElement('canvas'), vO = document.createElement('canvas'), xvA = vA.getContext('2d'), xvB = vB.getContext('2d'), xvO = vO.getContext('2d');
+let volFog = null;
+function volFogTex() {
+  if (volFog) return volFog; if (!ntF) pbrNoise();
+  const c = document.createElement('canvas'); c.width = c.height = NT; const x = c.getContext('2d'), im = x.createImageData(NT, NT);
+  for (let i = 0; i < NT * NT; i++) { const v = 255 * clamp(0.62 + ntF[i] * 0.75, 0.12, 1); im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = v; im.data[i * 4 + 3] = 255; }
+  x.putImageData(im, 0, 0); return volFog = c;
+}
+function volLights() {
+  const L = [], world = gmode === 'world' && ow, wb = world && ow.wb, mx = gfxTier() ? 1 : 2;
+  if (wb && !wb.out) L.push(wb.k === 'm' ? { x: 0, y: 0, r: wb.o.R, R: wb.o.R * 6, c: '255,190,110', a: 0.3 } : { x: 0, y: 0, r: wb.o.R, R: wb.o.R * 7, c: '165,70,255', a: 0.95, disc: 1 });
+  if (world) { for (const h of owHoles) { if (h.big && wb) continue; const R = 260 * U + h.rh * 6.5; if (Math.abs(h.x - camX) < W / 2 + R * 0.8 && Math.abs(h.y - camY) < H / 2 + R * 0.8) L.push({ x: h.x, y: h.y, r: h.rh, R, c: h.white ? '190,220,255' : TH.glow[0], a: h.white ? 1 : 0.8, disc: !h.white, d: Math.hypot(h.x - camX, h.y - camY) }); } }
+  else L.push({ x: CX, y: CY, r: rh, R: 330 * U + rh * 7, c: TH.glow[0], a: 0.85 + bhPulse * 0.5, disc: 1, d: 0 });
+  L.sort((a, b) => (a.d || 0) - (b.d || 0));
+  if (bw) L.unshift({ x: bw.x, y: bw.y, r: 10 * U, R: Math.max(60, bw.r * 1.5), c: '190,120,255', a: 1.1 * Math.max(0, 1 - bw.r / bw.max), burst: 1 }); // an E-bomb lights up the dust around it
+  return L.slice(0, mx);
+}
+function volumetric() {
+  const amt = O('vol') / 100; if (amt <= 0 || !worldM || gfxTier() > 1 || (mode !== 'play' && mode !== 'clear')) return 0;
+  const lights = volLights().filter(l => l.a > 0.02); if (!lights.length) return 0;
+  const w = Math.max(2, Math.round(W / (LOW ? 6 : 5))), h = Math.max(2, Math.round(H * w / W)), q = w / W, k = q / DPR, ex = worldM.e * k, ey = worldM.f * k;
+  if (vA.width !== w || vA.height !== h) for (const c of [vA, vB, vO]) { c.width = w; c.height = h; }
+  xvO.globalCompositeOperation = 'copy'; xvO.globalAlpha = 1; xvO.fillStyle = '#000'; xvO.fillRect(0, 0, w, h);
+  for (const l of lights) {
+    const lx = l.x * q + ex, ly = l.y * q + ey, R = l.R * q; let X = xvA, C = vA, Y = xvB, D = vB;
+    X.setTransform(1, 0, 0, 1, 0, 0); X.globalAlpha = 1; X.globalCompositeOperation = 'source-over'; X.fillStyle = '#fff'; X.fillRect(0, 0, w, h);
+    X.setTransform(q, 0, 0, q, ex, ey);
+    // clumps of matter circling the light break it into slowly turning beams
+    if (!l.burst) for (let i = 0; i < 13; i++) { const a = hash2(i, 1, 41) * TAU + rtime * (0.1 + 0.12 * hash2(i, 2, 41)) * (i % 3 ? 1 : -0.6), d = l.r * (1.25 + 0.75 * hash2(i, 3, 41)); X.fillStyle = `rgba(0,0,0,${0.45 + 0.5 * hash2(i, 4, 41)})`; X.beginPath(); X.arc(l.x + Math.cos(a) * d, l.y + Math.sin(a) * d, l.r * (0.16 + 0.26 * hash2(i, 5, 41)), 0, TAU); X.fill(); }
+    // blockers
+    X.fillStyle = '#000'; const near = (o, r) => Math.abs(o.x - l.x) < l.R + r && Math.abs(o.y - l.y) < l.R + r && onScr(o.x, o.y, r + 40 * U), disc = (x, y, r) => { X.beginPath(); X.arc(x, y, r, 0, TAU); X.fill(); };
+    for (const a of asts) { if (!near(a, a.R)) continue; if (a.v === 'ice' || a.v === 'crystal' || a.v === 'ion') X.globalAlpha = 0.55; disc(a.x, a.y, a.R * 0.86); X.globalAlpha = 1; } // ice and crystal let some light through
+    for (const d of drones) if (!d.dead && near(d, d.R)) disc(d.x, d.y, d.R * 0.85);
+    if (boss && near(boss, boss.R)) disc(boss.x, boss.y, boss.R * 0.8);
+    if (ship && !l.burst) disc(ship.x, ship.y, 11 * U);
+    if (mp) for (const id in mp.peers) { const P = mp.peers[id]; if (P.alive && near(P, 20)) disc(P.x, P.y, 11 * U); }
+    // average along the ray toward the light
+    for (let i = 0, z = 0.014; i < 6; i++, z *= 2) {
+      Y.setTransform(1, 0, 0, 1, 0, 0); Y.globalAlpha = 1; Y.globalCompositeOperation = 'copy'; Y.drawImage(C, 0, 0);
+      const f = 1 + z; Y.globalCompositeOperation = 'source-over'; Y.globalAlpha = 0.5; Y.setTransform(f, 0, 0, f, lx * (1 - f), ly * (1 - f)); Y.drawImage(C, 0, 0);
+      [X, Y] = [Y, X]; [C, D] = [D, C];
+    }
+    // squared twice: half-blocked paths go properly dark, so shafts and shadows get crisp edges
+    for (let i = 0; i < 2; i++) { Y.setTransform(1, 0, 0, 1, 0, 0); Y.globalAlpha = 1; Y.globalCompositeOperation = 'copy'; Y.drawImage(C, 0, 0); Y.globalCompositeOperation = 'multiply'; Y.globalAlpha = i ? 0.6 : 1; Y.drawImage(C, 0, 0); [X, Y] = [Y, X]; [C, D] = [D, C]; }
+    X.setTransform(1, 0, 0, 1, 0, 0); X.globalAlpha = 1; X.globalCompositeOperation = 'multiply';
+    // drifting dust, then falloff and colour
+    const F = volFogTex(), fs = 150 * U / NT * 4 * q, ox = -((camX * 0.8 + rtime * 9 * U) * q / fs % NT + NT) % NT, oy = -((camY * 0.8 + rtime * 4 * U) * q / fs % NT + NT) % NT;
+    X.setTransform(fs, 0, 0, fs, 0, 0); for (let y = oy; y * fs < h; y += NT) for (let x = ox; x * fs < w; x += NT) X.drawImage(F, x, y);
+    X.setTransform(1, 0, 0, 1, 0, 0);
+    const g = X.createRadialGradient(lx, ly, Math.min(R * 0.5, l.r * q * 0.9), lx, ly, R), c = l.c.split(',').map(Number);
+    for (const [t, v] of [[0, 1], [0.12, 0.78], [0.3, 0.52], [0.55, 0.26], [0.8, 0.08], [1, 0]]) g.addColorStop(t, `rgb(${c.map(n => n * v | 0)})`);
+    X.fillStyle = g; X.fillRect(0, 0, w, h);
+    if (l.disc) { X.globalCompositeOperation = 'source-over'; X.fillStyle = '#000'; X.beginPath(); X.arc(lx, ly, l.r * q * 1.02, 0, TAU); X.fill(); }
+    xvO.globalCompositeOperation = 'lighter'; xvO.globalAlpha = Math.min(1, l.a); xvO.drawImage(C, 0, 0);
+  }
+  return amt * 0.62;
+}
 // ================= EMISSIVE BLOOM (V4.59) =================
 // only things that give off light bloom. Lit surfaces (rock, ice, metal) are blacked out of the glow buffer, then every
 // emitter is drawn into it with its own strength, so a dark purple core can glow as hard as a white one.
@@ -7591,7 +7653,9 @@ function drawEmissive(g, q) {
   g.globalAlpha = 1; g.setTransform(1, 0, 0, 1, 0, 0);
 }
 function bloom() {
-  const amt = O('blm') / 100; if (amt <= 0) return;
+  const amt = O('blm') / 100;
+  if (amt < 0.4) { const v = volumetric(); if (v) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.imageSmoothingQuality = 'low'; ctx.globalAlpha = Math.min(1, v); ctx.drawImage(vO, 0, 0, W, H); ctx.restore(); } }
+  if (amt <= 0) return;
   const QT = gfxTier(), every = [1, 2, 2, 3][QT], w = bA.width, h = bA.height, q = w / W;
   if (bloomN++ % every === 0) {
     bxA.setTransform(1, 0, 0, 1, 0, 0); bxA.globalAlpha = 1;
@@ -7613,10 +7677,13 @@ function bloom() {
     const L = QT > 1 ? 2 : 4; let src = bA;
     for (let i = 0; i < L; i++) { const x = bxMip[i], c = bMip[i]; x.globalAlpha = 1; x.globalCompositeOperation = 'copy'; x.drawImage(src, 0, 0, c.width, c.height); src = c; }
     for (let i = L - 1; i > 0; i--) { const x = bxMip[i - 1], c = bMip[i - 1]; x.globalCompositeOperation = 'lighter'; x.globalAlpha = 1; x.drawImage(bMip[i], 0, 0, c.width, c.height); }
-    bxB.globalCompositeOperation = 'copy'; bxB.globalAlpha = 0.4; bxB.drawImage(bA, 0, 0); bxB.globalAlpha = 1; bxB.globalCompositeOperation = 'lighter'; bxB.drawImage(bMip[0], 0, 0, w, h); bxB.globalAlpha = 1;
+    bxB.globalCompositeOperation = 'copy'; bxB.globalAlpha = 0.4; bxB.drawImage(bA, 0, 0); bxB.globalAlpha = 1; bxB.globalCompositeOperation = 'lighter'; bxB.drawImage(bMip[0], 0, 0, w, h);
+    // the light shafts ride along in the same full-screen pass
+    if (amt >= 0.4) { const v = volumetric(); if (v) { bxB.globalAlpha = Math.min(1, v / Math.min(1, 0.66 * amt)); bxB.drawImage(vO, 0, 0, w, h); } }
+    bxB.globalAlpha = 1;
   }
   ctx.save(); ctx.globalCompositeOperation = 'lighter';
-  ctx.imageSmoothingQuality = 'low'; ctx.globalAlpha = Math.min(1, 0.66 * amt); ctx.drawImage(bB, 0, 0, W, H);
+  ctx.imageSmoothingQuality = 'low'; ctx.globalAlpha = Math.min(1, 0.66 * amt) * (gmode === 'world' && ow && ow.wb && ow.wb.k === 'm' ? 0.36 : 1); /* the Matter map is already bright */ ctx.drawImage(bB, 0, 0, W, H);
   ctx.restore();
 }
 
