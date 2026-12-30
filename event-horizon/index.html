@@ -810,7 +810,7 @@ body:not(.touch) .srow2.to{display:none}
 <script>
 'use strict';
 // Versioning: next version -> next whole number (4.00), sub version -> +0.01 (3.01)
-const VERSION = '4.77';
+const VERSION = '4.78';
 const TAU = Math.PI * 2;
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
@@ -1751,7 +1751,7 @@ function softRays(c, r0, L, col, al, n, t) { c.save(); c.globalCompositeOperatio
 // round the surface, ships and E-bombs push them aside. The graphics card moves them all; nothing here is a recording.
 const VSW = `#version 300 es
 precision highp float; layout(location=0) in vec3 aP; layout(location=1) in vec3 aV; out vec3 vP; out vec3 vV; out vec4 vC; out float vA;
-uniform int uDraw,uBn,uIn,uMode; uniform mat3 uR; uniform float uDt,uT,uSt,uAnti,uView,uPx,uPw,uFlash,uPul,uFade; uniform vec4 uB[56],uI[10]; uniform vec2 uIs[10]; uniform vec4 uShip,uRing;
+uniform int uDraw,uBn,uIn,uMode; uniform mat3 uR; uniform float uDt,uT,uSt,uAnti,uView,uPx,uPw,uFlash,uFall,uFade; uniform vec4 uFx; uniform vec4 uB[56],uI[10]; uniform vec2 uIs[10]; uniform vec4 uShip,uRing;
 float h(float n){ uint x=uint(gl_VertexID)*1664525u+uint(n*7919.)*1013904223u; x^=x>>15u; x*=2246822519u; x^=x>>13u; x*=3266489917u; x^=x>>16u; return float(x>>8u)/16777215.; }
 vec3 dirOf(float a,float b){ float z=a*2.-1.,t=b*6.28318,r=sqrt(max(0.,1.-z*z)); return vec3(r*cos(t),z,r*sin(t)); }
 // where this particle wants to be. kind: 0 surface, 1 inside, 2 the stream (Matter breathes out, Antimatter breathes in)
@@ -1762,24 +1762,31 @@ vec3 home(float t,out float kind,out float ph,out vec3 d0){ float k=h(1.); d0=di
     }
   else if(k<.83){ kind=1.; r=.96*pow(h(5.),.45); if(uAnti>.5) r=.62+.38*h(5.); float co=(.25+.11*s3)*(1.+.07*sin(t*(2.6+2.4*s3)))*(uAnti>.5?.86+.14*h(7.):pow(h(7.),.36)); co*=1.+.16*s3*sin(d0.x*7.+t*3.)*sin(d0.y*8.-t*2.6); r=mix(r,co,smoothstep(h(6.)*.6,h(6.)*.6+.4,s2)); if(s2>.5) kind=1.25; }
   else { kind=2.; ph=fract(h(5.)+t*(.05+.06*h(6.))*(1.+uSt*.8)); float q=uAnti>.5?1.-ph:ph; r=1.+(1.15+.35*uSt)*q*q*(.35+.65*h(7.)); float a=q*(uAnti>.5?2.4:.9); d0=vec3(cos(a)*d0.x-sin(a)*d0.z,d0.y*(1.-.35*q),sin(a)*d0.x+cos(a)*d0.z); }
-  return d0*r*(1.+uPul*(kind>1.5?.5:1.))*uR; }
+  return d0*r*uR; }
+float fallen(vec3 d0){ if(uFall<0.) return 0.; float pt=.5+.5*sin(d0.x*4.3+1.)*sin(d0.y*3.7+d0.z*2.9+2.),rel=uFx.w+uFx.x*(.7*pt+.3*h(23.)); return smoothstep(rel,rel+.16,uFall)*step(uFall,uFx.y); } // patches of the shell give way one after another
 void main(){ float kind,ph; vec3 d0,hm=home(uT,kind,ph,d0),p=aP,v=aV; gl_Position=vec4(2.,2.,2.,1.); gl_PointSize=1.; vC=vec4(0); vA=0.;
   if(uDraw==0){ float dt=uDt;
     if(uMode==1){ p=hm; v=vec3(0); } // start
     else if(uMode==2){ vec3 d=normalize(dirOf(h(8.),h(9.))+.001); p=d*.02; float s=h(10.); v=d*(1.1+5.2*s*s)*(h(1.)<.35?1.25:1.); } // the supernova throws every single one out
     else if(uMode==3){ v*=exp(-dt*1.05); v+=.10*sin(p.yzx*3.+uT*1.2+h(4.)*6.)*dt*6.; p+=v*dt; }
-    else { float k=kind>1.5?60.:kind>.9?70.:mix(46.,85.,h(11.)),c=kind>1.5?11.:7.5; if(kind<.2&&h(21.)<.17){ k=7.; c=2.3; } /* some is only loosely held: these get carried away */ vec3 a=(hm-p)*k-v*c; if(kind>1.5&&(ph<uDt*.3||ph>1.-uDt*.3)){ p=hm; v=vec3(0); a=vec3(0); }
+    else { float k=kind>1.5?60.:kind>.9?70.:mix(46.,85.,h(11.)),c=kind>1.5?11.:7.5; if(kind<.2&&h(21.)<.17){ k=7.; c=2.3; } /* some is only loosely held: these get carried away */ float fa=fallen(d0),bs=uFall-uFx.y; if(uFall>=0.&&bs>0.){ float rc=smoothstep(.05,1.1+.5*h(24.),bs); k*=mix(.02,1.,rc); c*=mix(.32,1.,rc); }
+      vec3 a=(hm-p)*k-v*c;
+      if(uFall>=0.&&uFall<uFx.w) a=normalize(p+1e-4)*(1.5+15.*h(25.)*h(25.))-v*1.5;
+      else if(fa>0.){ float l=length(p)+1e-3; vec3 nn=p/l,gr=-nn*uFx.z/(l*l+.25)+cross(vec3(0.,uAnti>.5?-1.:1.,0.),nn)*(uAnti>.5?6.:3.2)*smoothstep(.1,.6,l); float in1=smoothstep(.42,.12,l); gr-=v*in1*16.; gr+=(normalize(d0)*.13*sqrt(h(7.))-p)*in1*120.; a=mix(uFx.w>0.?vec3(0):a,gr,fa); } // nothing holds it up any more: it falls, swirls, and is crushed at the centre
+      if(uFall>=0.&&bs>0.&&bs<.09){ v+=normalize(normalize(p+1e-4)*.35+normalize(hm))*(1.1+4.4*h(26.)*h(26.))*dt*11.; } // rebound
+      if(fa<.5&&uFall<0.&&kind>1.5&&(ph<uDt*.3||ph>1.-uDt*.3)){ p=hm; v=vec3(0); a=vec3(0); }
       for(int i=0;i<uBn;i++){ vec4 b=uB[i]; vec3 d=vec3(p.xy-b.xy,p.z*.6); float q=dot(d,d); if(q>.09) continue; float w=exp(-q*150.); v=mix(v,vec3(b.zw*(.75+.5*h(12.)),v.z)+d*5.,min(1.,w*dt*26.)); } // caught in the wake of a shot
       vec3 n=normalize(p+1e-4); for(int i=0;i<uIn;i++){ vec4 b=uI[i]; vec3 d=p-b.xyz; float q=dot(d,d),age=b.w; if(age<.12) v+=(normalize(d+b.xyz*.55)*(.6+h(13.)*1.3))*exp(-q*uIs[i].y)*uIs[i].x*dt*85.; float g=acos(clamp(dot(n,normalize(b.xyz)),-1.,1.))-age*2.7; v+=n*exp(-g*g*42.)*exp(-age*1.7)*uIs[i].x*dt*6.; } // hit: splash, then a ripple that runs round
       if(uShip.w>0.){ vec3 d=vec3(p.xy-uShip.xy,p.z*.8); float q=dot(d,d); v+=normalize(d+1e-4)*exp(-q*14.)*uShip.w*dt*34.; }
       if(uRing.w>0.){ vec3 d=vec3(p.xy-uRing.xy,p.z); float l=length(d)+1e-3,g=(l-uRing.z)*5.; v+=d/l*exp(-g*g)*uRing.w*dt*70.; }
-      v+=normalize(vec3(h(14.),h(15.),h(16.))-.5)*uFlash*dt*1.; v+=a*dt; float s=length(v); if(s>7.) v*=7./s; p+=v*dt; }
+      v+=normalize(vec3(h(14.),h(15.),h(16.))-.5)*uFlash*dt*1.; v+=a*dt; float s=length(v); if(s>9.) v*=9./s; p+=v*dt; }
     vP=p; vV=v; return; }
   vP=p; vV=v; float s=1./(1.-p.z*.13),sp=length(v),sz=h(17.); gl_Position=vec4(p.xy*s/uView*vec2(1.,-1.),0.,1.); float big=step(.985,sz); gl_PointSize=uPx*(1.05+.9*sz+big*1.6)*s*(uMode==3?1.25:1.);
   float front=smoothstep(-1.05,.95,p.z),tw=.72+.28*sin(uT*(2.+5.*h(18.))+h(19.)*40.),hot=clamp(sp*.42+uFlash*.10+.25*big,0.,1.); float s2=smoothstep(.12,.5,uSt),s3=smoothstep(.6,1.,uSt); vec3 lo=mix(mix(vec3(1.,.24,.04),vec3(1.,.50,.13),h(20.)),mix(vec3(.30,.12,1.),vec3(.62,.24,1.),h(20.)),uAnti),hi=mix(vec3(1.,.83,.56),vec3(.90,.74,1.),uAnti); float hq=h(20.);
   lo=mix(lo,mix(mix(vec3(1.,.36,.03),vec3(1.,.66,.16),hq),mix(vec3(.55,.10,1.),vec3(.95,.22,.95),hq),uAnti),s2*.85); lo=mix(lo,mix(mix(vec3(.95,.045,.03),vec3(1.,.20,.05),hq),mix(vec3(.05,.22,1.),vec3(.20,.62,1.),hq),uAnti),s3*.92); // amber, gold, crimson / violet, magenta, ice blue
   vec3 core=mix(mix(vec3(1.,.74,.34),vec3(1.,.50,.92),uAnti),mix(vec3(.55,.78,1.),vec3(1.,.20,.62),uAnti),s3); if(kind>.9&&kind<1.5) lo=mix(lo,core,s2); if(kind>.2&&kind<.3) lo=mix(core,lo,smoothstep(.35,.95,length(p)));
-  float al=mix(.20,.92,front)*tw; if(kind>1.5) al*=sin(ph*3.14159)*1.35; else if(kind>.5) al*=mix(uAnti>.5?.5:.38,uAnti>.5?1.05+.35*s3:.46+.02*s3,s2); else if(kind>.2) al*=1.+.35*s2; else al*=1.-.18*s3*front; al*=smoothstep(uView,uView*.86,length(p.xy)*s)*uPw; if(uMode==3) al*=uFade; vC=vec4(mix(lo,hi,hot*hot*.85+.12*front),1.); vA=al*(.62+.5*hot); }`;
+  float al=mix(.20,.92,front)*tw; if(kind>1.5) al*=sin(ph*3.14159)*1.35; else if(kind>.5) al*=mix(uAnti>.5?.5:.38,uAnti>.5?1.05+.35*s3:.46+.02*s3,s2); else if(kind>.2) al*=1.+.35*s2; else al*=1.-.18*s3*front; if(uFall>=0.&&uMode!=3) { float bs=uFall-uFx.y,w=bs<0.?smoothstep(0.,.35,uFall-uFx.w):exp(-bs*2.2); al*=mix(1.,clamp(length(p)*length(p)*1.5,.045,1.15),w); hot*=1.-.55*w; } // thousands on one spot: keep the colour instead of burning out
+   al*=smoothstep(uView,uView*.86,length(p.xy)*s)*uPw; if(uMode==3) al*=uFade; vC=vec4(mix(lo,hi,hot*hot*.85+.12*front),1.); vA=al*(.62+.5*hot); }`;
 const FSW = `#version 300 es
 precision highp float; in vec3 vP; in vec3 vV; in vec4 vC; in float vA; out vec4 o; void main(){ vec2 q=gl_PointCoord*2.-1.; float r=dot(q,q); if(r>1.) discard; float a=(exp(-r*2.6)-.074)*1.08*vA; vec3 c=vC.rgb*a; o=vec4(c,max(c.r,max(c.g,c.b))); }`;
 let SW = null, swTry = false;
@@ -1801,11 +1808,15 @@ function swarmHit(x, y, pw = 1, wide = 1) { const B = gmode === 'world' && ow &&
 // blast: undefined during the fight and the build-up, seconds since the supernova after it
 function swarm3D(B, pw, blast, fade = 1) {
   if (!on3D()) return false; const S = swarmGL(); if (!S) return false; const g = S.g, u = S.u, R = B.o.R, t = time % 3000, anti = B.k === 'a', T = gfxTier(), M = ctx.getTransform(), sc = Math.hypot(M.a, M.b), N = LOW ? 17000 : T ? 22000 : S.max;
-  const view = blast == null ? 2.7 : 4.6, half = R * view, px = Math.min(LOW || T ? 900 : 1500, Math.max(64, Math.ceil(half * 2 * sc))), dt = clamp(rtime - (S.lt || rtime), 0, 0.034); S.lt = rtime; if (S.c.width < px || S.c.width > px * 1.5) S.c.width = S.c.height = px; const sz = S.c.width;
+  const view = blast == null ? 2.7 : 4.6, half = R * view, px = Math.min(LOW || T ? 900 : 1500, Math.max(64, Math.ceil(half * 2 * sc))), dt = clamp(rtime - (S.lt || rtime), 0, 0.1); S.lt = rtime; if (S.c.width < px || S.c.width > px * 1.5) S.c.width = S.c.height = px; const sz = S.c.width;
   let mode = blast == null ? 0 : 3; if (S.of !== B) { S.of = B; S.bl = false; mode = blast == null ? 1 : 2; if (blast != null) S.bl = true; B._sw = B.stage; } else if (blast != null && !S.bl) { S.bl = true; mode = 2; }
   g.useProgram(S.p); const rot = m3(rY(t * (anti ? -0.16 : 0.12)), m3(rX(0.42 + 0.06 * Math.sin(t * 0.23)), rZ(-0.18 + 0.05 * Math.sin(t * 0.17)))); g.uniformMatrix3fv(u.uR, false, rot);
-  B._sw = lerp(B._sw == null ? B.stage : B._sw, B.stage + (B.out ? 1 : 0), Math.min(1, dt * 1.6)); { if (B._ss == null) B._ss = B.stage; if (B._ss !== B.stage) { B._ss = B.stage; B._pt = rtime; for (let i = 0; i < 5; i++) { B.imp = B.imp || []; const a = i / 5 * TAU + rand(0, 1); B.imp.push({ x: Math.cos(a), y: Math.sin(a), z: 0.3, t: rtime + 0.42, pw: 1.7, w: 24 }); } }
-    const a = B._pt == null ? 9 : rtime - B._pt, pl = a < 0.42 ? -0.26 * Math.sin(a / 0.42 * Math.PI / 2) : a < 3 ? -0.26 * Math.exp(-(a - 0.42) * 16) + 0.34 * Math.sin(Math.min(1, (a - 0.42) * 5) * Math.PI / 2) * Math.exp(-(a - 0.42) * 2.6) : 0; g.uniform1f(u.uPul, blast == null ? pl : 0); } // draws a breath, then lets go
+  if (B._ss == null) B._ss = B.stage; if (B._ss !== B.stage) { B._ss = B.stage; B._pt = rtime; } // a new stage: the shell falls in on itself, and what bursts back out is the next one
+  const die = B.out && B._fin && B._fin.fall >= 0 ? B._fin.fall : -1, sa = B._pt == null ? 9 : rtime - B._pt, FB = 0.82, fall = blast != null ? -1 : die >= 0 ? die : sa < 2.6 ? sa : -1;
+  g.uniform1f(u.uFall, fall); if (die >= 0) g.uniform4f(u.uFx, anti ? 0.2 : 0.34, 99, anti ? 17 : 13, anti ? 0.3 : 0); else g.uniform4f(u.uFx, 0.3, FB, 12, 0);
+  const cv = fall < 0 ? 0 : die >= 0 ? clamp((die - (anti ? 0.45 : 0.25)) / 0.45, 0, 1) : sa < FB ? clamp((sa - 0.25) / 0.4, 0, 1) : Math.max(0, 1 - (sa - FB) / 0.8); // how empty the shell is, for the glow
+  B._cv = cv;
+  B._sw = B._sw == null ? B.stage : lerp(B._sw, B.stage + (B.out ? 1 : 0), sa < FB ? 0 : Math.min(1, dt * (sa < 3 ? 4 : 1.6)));
   g.uniform1f(u.uSt, clamp((B._sw - 1) / 2, 0, 1.4)); g.uniform1f(u.uT, t); g.uniform1f(u.uAnti, anti ? 1 : 0); g.uniform1f(u.uView, view); g.uniform1f(u.uPx, Math.max(1.5, 1.75 * sz / (half * 2) * Math.max(1, U))); g.uniform1f(u.uPw, pw); g.uniform1f(u.uFade, fade); g.uniform1f(u.uFlash, B.o.hit > 0 ? 1 : B.inv > 0 ? clamp(B.inv, 0, 1) : 0);
   const b = [], lim = R * 2.5, take = (o, k) => { if (b.length < 224 && Math.abs(o.x) < lim && Math.abs(o.y) < lim) b.push(o.x / R, o.y / R, o.vx / R * k, o.vy / R * k); };
   if (blast == null) { for (const o of bullets) take(o, 0.5); for (const o of missiles) take(o, 0.7); for (const o of rbul) take(o, 0.5); for (let i = ebullets.length - 1; i >= 0; i--) take(ebullets[i], 1); for (const d of drones) if (!d.dead) take(d, 0.8); } // newest shots first
@@ -1813,10 +1824,10 @@ function swarm3D(B, pw, blast, fade = 1) {
   if (ship) g.uniform4f(u.uShip, ship.x / R, ship.y / R, 0, 1 + (ship.thr || 0)); else g.uniform4f(u.uShip, 0, 0, 0, 0); if (bw) g.uniform4f(u.uRing, bw.x / R, bw.y / R, bw.r / R, 1 - Math.min(1, bw.r / bw.max)); else g.uniform4f(u.uRing, 0, 0, 0, 0);
   // move, then draw
   const step = (md, d) => { g.uniform1i(u.uMode, md); g.uniform1f(u.uDt, d); g.uniform1i(u.uDraw, 0); g.bindVertexArray(S.b[0].v); g.bindTransformFeedback(g.TRANSFORM_FEEDBACK, S.tf); g.bindBufferBase(g.TRANSFORM_FEEDBACK_BUFFER, 0, S.b[1].b); g.enable(g.RASTERIZER_DISCARD); g.beginTransformFeedback(g.POINTS); g.drawArrays(g.POINTS, 0, N); g.endTransformFeedback(); g.disable(g.RASTERIZER_DISCARD); g.bindBufferBase(g.TRANSFORM_FEEDBACK_BUFFER, 0, null); g.bindTransformFeedback(g.TRANSFORM_FEEDBACK, null); S.b.reverse(); };
-  if (S.N !== N && mode === 0) mode = 1; S.N = N; if (mode === 1 || mode === 2) step(mode, 0.016); else if (dt > 0) step(mode, dt);
+  if (S.N !== N && mode === 0) mode = 1; S.N = N; if (mode === 1 || mode === 2) step(mode, 0.016); else if (dt > 0) for (let i = 0, n = Math.ceil(dt / 0.034); i < n; i++) step(mode, dt / n);
   g.viewport(0, 0, sz, sz); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE); g.uniform1i(u.uDraw, 1); g.uniform1i(u.uMode, blast == null ? 0 : 3); g.bindVertexArray(S.b[0].v); g.drawArrays(g.POINTS, 0, N); g.disable(g.BLEND);
   const G = ctx.globalCompositeOperation;
-  if (blast == null) { const q = anti ? '9,2,20' : '15,6,2', k = ctx.createRadialGradient(0, 0, R * 0.2, 0, 0, R * 1.25); k.addColorStop(0, `rgba(${q},${anti ? 0.88 : 0.74})`); k.addColorStop(0.68, `rgba(${q},${anti ? 0.8 : 0.62})`); k.addColorStop(1, `rgba(${q},0)`); ctx.fillStyle = k; ctx.beginPath(); ctx.arc(0, 0, R * 1.25, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'lighter'; const a = ctx.globalAlpha, sg = clamp((B._sw - 1) / 2, 0, 1), mxc = (A, C, D) => (sg < 0.5 ? A.map((v, i) => lerp(v, C[i], sg * 2)) : C.map((v, i) => lerp(v, D[i], sg * 2 - 1))).map(Math.round).join(','), c = anti ? mxc([110, 60, 255], [185, 50, 245], [40, 110, 255]) : mxc([255, 110, 40], [255, 140, 45], [255, 45, 30]), cc = anti ? mxc([150, 80, 255], [255, 120, 235], [255, 50, 150]) : mxc([255, 140, 60], [255, 190, 100], [130, 190, 255]), w = ctx.createRadialGradient(0, 0, R * 0.55, 0, 0, R * 2.3); for (const [s, v] of [[0, 0], [0.22, 0.10], [0.27, 0.17], [0.4, 0.08], [0.7, 0.02], [1, 0]]) w.addColorStop(s, `rgba(${c},${v * Math.min(1.8, pw)})`); ctx.fillStyle = w; ctx.beginPath(); ctx.arc(0, 0, R * 2.3, 0, TAU); ctx.fill(); if (sg > 0.05) soft(ctx, 0, 0, R * (0.62 + 0.25 * sg) * (1 + 0.05 * Math.sin(t * 3.4)), cc, (anti ? 0.5 : 0.28) * Math.min(1, sg * 2)); }
+  if (blast == null) { const q = anti ? '9,2,20' : '15,6,2', k = ctx.createRadialGradient(0, 0, R * 0.2, 0, 0, R * 1.25); k.addColorStop(0, `rgba(${q},${anti ? 0.88 : 0.74})`); k.addColorStop(0.68, `rgba(${q},${anti ? 0.8 : 0.62})`); k.addColorStop(1, `rgba(${q},0)`); ctx.fillStyle = k; const ga = ctx.globalAlpha; ctx.globalAlpha = ga * (1 - 0.85 * cv); ctx.beginPath(); ctx.arc(0, 0, R * 1.25, 0, TAU); ctx.fill(); ctx.globalAlpha = ga; ctx.globalCompositeOperation = 'lighter'; const a = ctx.globalAlpha, sg = clamp((B._sw - 1) / 2, 0, 1), mxc = (A, C, D) => (sg < 0.5 ? A.map((v, i) => lerp(v, C[i], sg * 2)) : C.map((v, i) => lerp(v, D[i], sg * 2 - 1))).map(Math.round).join(','), c = anti ? mxc([110, 60, 255], [185, 50, 245], [40, 110, 255]) : mxc([255, 110, 40], [255, 140, 45], [255, 45, 30]), cc = anti ? mxc([150, 80, 255], [255, 120, 235], [255, 50, 150]) : mxc([255, 140, 60], [255, 190, 100], [130, 190, 255]), w = ctx.createRadialGradient(0, 0, R * 0.55, 0, 0, R * 2.3); for (const [s, v] of [[0, 0], [0.22, 0.10], [0.27, 0.17], [0.4, 0.08], [0.7, 0.02], [1, 0]]) w.addColorStop(s, `rgba(${c},${v * Math.min(1.8, pw) * (1 - cv)})`); ctx.fillStyle = w; ctx.beginPath(); ctx.arc(0, 0, R * 2.3, 0, TAU); ctx.fill(); if (cv > 0.02) { const f = die >= 0 || sa < FB ? cv : Math.exp(-(sa - FB) * 5); soft(ctx, 0, 0, R * (0.35 + 0.5 * f), cc, 0.55 * f); if (die < 0 && sa > FB) soft(ctx, 0, 0, R * (0.8 + (sa - FB) * 3), cc, 0.5 * f); } if (sg > 0.05 && die < 0) soft(ctx, 0, 0, R * (0.62 + 0.25 * sg) * (1 + 0.05 * Math.sin(t * 3.4)), cc, (anti ? 0.5 : 0.28) * Math.min(1, sg * 2)); }
   ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(S.c, -half, -half, half * 2, half * 2); ctx.globalCompositeOperation = G;
   if (blast == null) { const q = wbGl.c; if (q.width !== 200) q.width = q.height = 200; const x = q.getContext('2d'); x.globalCompositeOperation = 'copy'; x.drawImage(S.c, 0, 0, 200, 200); wbGl.f = rtime; wbGl.h = half; }
   return true;
@@ -1935,7 +1946,7 @@ const FIN = { beats: [0.5, 1.15, 1.75], load: 3.3, coll: 4.35, cam: 8.6 }, fEase
 const finAge = () => ow && gmode === 'world' && ow.wb && ow.wb.out && ow.wb.out.dead ? (performance.now() - ow.wb.out.t0) / 1000 : -1;
 const finCine = () => { const e = finAge(); return e >= 0 && e < FIN.cam && ow.wb.out.cin ? e : -1; }; // seconds into the scene while it holds the camera, else -1
 let finBack = 0;
-const finZoom = e => { if (e < 0) return 1; if (e < FIN.load) return 1 + 0.24 * fEase(e / FIN.load); if (e < WB_DIE) return 1.24 + 0.36 * Math.pow(clamp((e - FIN.load) / (WB_DIE - FIN.load), 0, 1), 1.6); const a = e - WB_DIE; return 1 + 0.6 * Math.exp(-a * 7) + 0.05 * fEase(a / 3) * (1 - fEase((e - FIN.cam + 1.1) / 1.1)); };
+const finZoom = e => { if (e < 0) return 1; if (e < FIN.load) return 1 + 0.24 * fEase(e / FIN.load); if (e < WB_DIE) return 1.24; /* the camera holds still so the fall reads as a fall */ const a = e - WB_DIE; return 1 + 0.24 * Math.exp(-a * 7) + 0.05 * fEase(a / 3) * (1 - fEase((e - FIN.cam + 1.1) / 1.1)); };
 // sound and events; runs on every pilot from owWbOutro
 function finTick(B, e, once) {
   const O = B.out, m = B.k === 'm', R = B.o.R, col = m ? '255,170,86' : '160,96,255', vis = Math.hypot(camX, camY) < Math.max(W, H) * 1.6, duck = (v, tc) => { if (AC) musG.gain.setTargetAtTime(v * volC(O_mu()), AC.currentTime, tc); };
@@ -1958,10 +1969,10 @@ function finDraw(B, e) {
   const m = B.k === 'm', R = B.o.R, col = m ? '255,190,110' : '176,116,255', T = performance.now(), bt = B.out.bt ? Math.exp(-(T - B.out.bt) / 170) : 0;
   if (e < FIN.coll) {
     const n = FIN.beats.filter(t => e >= t).length, l = clamp(e / FIN.load, 0, 1), over = fEase((e - 1.8) / 1.5), c = clamp((e - FIN.load) / (FIN.coll - FIN.load), 0, 1), j = (1 + l * 5 + bt * 7) * U * (1 - c);
-    const sc = m ? (1 + 0.05 * over + 0.03 * bt) * (1 - Math.pow(c, 2.6) * 0.985) : (1 + 0.03 * bt) * (c < 0.62 ? 1 + 0.95 * fEase(c / 0.62) : 1.95 * (1 - Math.pow((c - 0.62) / 0.38, 1.8) * 0.99));
-    B._fin = { pw: 1 + 0.45 * over + bt * 0.5 + c * 0.6 };
-    ctx.save(); ctx.translate(rand(-j, j), rand(-j, j)); ctx.scale(sc, sc); ctx.rotate(c * c * (m ? 1.6 : -2.2)); drawWbBody();
-    if (e > 0.5) softRays(ctx, R * 0.98, R * (1.7 + n * 0.5 + over * 3.4), col, (0.12 + 0.07 * n + 0.22 * over + bt * 0.12) * (1 - c * 0.8), 2 + n * 2 + (over * 9 | 0), T / 1000);
+    const real = on3D() && SW && SW.ok, sc = real ? 1 + 0.03 * bt : m ? (1 + 0.05 * over + 0.03 * bt) * (1 - Math.pow(c, 2.6) * 0.985) : (1 + 0.03 * bt) * (c < 0.62 ? 1 + 0.95 * fEase(c / 0.62) : 1.95 * (1 - Math.pow((c - 0.62) / 0.38, 1.8) * 0.99));
+    B._fin = { fall: real && e >= FIN.load ? e - FIN.load : -1, pw: 1 + 0.45 * over + bt * 0.5 + c * 0.6 };
+    ctx.save(); ctx.translate(rand(-j, j), rand(-j, j)); ctx.scale(sc, sc); if (!real) ctx.rotate(c * c * (m ? 1.6 : -2.2)); drawWbBody();
+    if (e > 0.5) softRays(ctx, R * 0.98, R * (1.7 + n * 0.5 + over * 3.4), col, (0.12 + 0.07 * n + 0.22 * over + bt * 0.12) * (real ? Math.max(0, 1 - c * 2.2) : 1 - c * 0.8), 2 + n * 2 + (over * 9 | 0), T / 1000);
     ctx.restore();
   } else if (e >= WB_DIE) finRemnant(B, e - WB_DIE);
 }
@@ -8469,7 +8480,7 @@ function volFogTex() {
 }
 function volLights() {
   const L = [], world = gmode === 'world' && ow, wb = world && ow.wb, mx = gfxTier() ? 1 : 2;
-  if (wb && !wb.out) L.push(wb.k === 'm' ? { x: 0, y: 0, r: wb.o.R, R: wb.o.R * 6, c: '255,130,52', a: 0.42, disc: 1 } : { x: 0, y: 0, r: wb.o.R, R: wb.o.R * 5, c: '130,60,240', a: 0.3, disc: 1 });
+  if (wb && !wb.out) L.push(wb.k === 'm' ? { x: 0, y: 0, r: wb.o.R * (1 - 0.94 * (wb._cv || 0)), R: wb.o.R * 6, c: '255,130,52', a: 0.42, disc: 1 } : { x: 0, y: 0, r: wb.o.R * (1 - 0.94 * (wb._cv || 0)), R: wb.o.R * 5, c: '130,60,240', a: 0.3, disc: 1 });
   if (world) { for (const h of owHoles) { if (h.big && wb) continue; const R = 260 * U + h.rh * 6.5; if (Math.abs(h.x - camX) < W / 2 + R * 0.8 && Math.abs(h.y - camY) < H / 2 + R * 0.8) L.push({ x: h.x, y: h.y, r: h.rh, R, c: h.white ? '190,220,255' : holeTheme(h).glow[0], a: h.white ? 1 : 0.8, disc: !h.white, d: Math.hypot(h.x - camX, h.y - camY) }); } }
   else L.push({ x: CX, y: CY, r: rh, R: 330 * U + rh * 7, c: TH.glow[0], a: 0.85 + bhPulse * 0.5, disc: 1, d: 0 });
   L.sort((a, b) => (a.d || 0) - (b.d || 0)); if (L.length > mx) { const n = L[mx].d || 0; for (let i = 0; i < mx; i++) if (L[i].d) L[i].a *= clamp((n - L[i].d) / (180 * U), 0, 1); }
@@ -8655,7 +8666,7 @@ function bloom() {
     // no glow may leak into the shadow of a black hole
     if (worldM && (mode === 'play' || mode === 'clear')) {
       const k = q / DPR, dark = (x, y, r) => { const X = worldM.e * k + x * q, Y = worldM.f * k + y * q, R = r * q; if (X < -R || Y < -R || X > w + R || Y > h + R) return; const G = bxB.createRadialGradient(X, Y, R * 0.72, X, Y, R * 1.02); G.addColorStop(0, 'rgba(0,0,0,.94)'); G.addColorStop(1, 'rgba(0,0,0,0)'); bxB.globalCompositeOperation = 'source-over'; bxB.fillStyle = G; bxB.beginPath(); bxB.arc(X, Y, R * 1.02, 0, TAU); bxB.fill(); };
-      if (gmode === 'world' && ow) { for (const o of owHoles) if (!o.white && !(o.big && ow.wb)) dark(o.x, o.y, o.rh); if (ow.wb && !ow.wb.out && ow.wb.k === 'a') dark(0, 0, ow.wb.o.R * 0.86); } else dark(CX, CY, rh);
+      if (gmode === 'world' && ow) { for (const o of owHoles) if (!o.white && !(o.big && ow.wb)) dark(o.x, o.y, o.rh); if (ow.wb && !ow.wb.out && ow.wb.k === 'a') dark(0, 0, ow.wb.o.R * 0.86 * (1 - 0.94 * (ow.wb._cv || 0))); } else dark(CX, CY, rh);
     }
     const K = lookOf(); if (K && amt >= 0.4) { const a = bloomA(amt); bxB.globalCompositeOperation = 'lighter'; bxB.fillStyle = `rgb(${liftCol(K).map(c => Math.min(255, Math.round(c / a)))})`; bxB.fillRect(0, 0, w, h); }
   }
