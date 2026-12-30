@@ -662,6 +662,7 @@ body:not(.touch) .srow2.to{display:none}
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="bolt"></i></div><div class="stx"><b>Glow</b><small>How strongly lights bloom: shots, engines, explosions, magma and black holes.</small></div><label class="sl" data-sl="blm" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="blm"><output></output></label></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Gravitational lensing</b><small>Black holes bend the space behind them. Off on Fast quality.</small></div><label class="sl" data-sl="lens" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="lens"><output></output></label></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="bolt"></i></div><div class="stx"><b>Dynamic lights</b><small>Shots, explosions and engines light up asteroids and ships. Off on Fast quality.</small></div><label class="sl" data-sl="dyn" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="dyn"><output></output></label></div>
+<div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Nebula</b><small>Clouds of 3D gas with real depth and light. At 0 you get the old flat backdrop. Off on Fast quality.</small></div><label class="sl" data-sl="nbv" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="nbv"><output></output></label></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="bolt"></i></div><div class="stx"><b>Light rays</b><small>Beams and shadows in the dust around black holes. Off on Fast quality.</small></div><label class="sl" data-sl="vol" data-u="%"><input type="range" min="0" max="150" step="10" aria-label="vol"><output></output></label></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>3D ships, enemies and orbs</b><small>Real lit 3D models. Flat uses the old drawn look.</small></div><div class="opts sopt" data-set="m3d"><button data-v="on">3D</button><button data-v="off">Flat</button></div></div>
 <div class="srow2" style="--c:255,214,120"><div class="sico"><i data-ic="gfx"></i></div><div class="stx"><b>Asteroid surfaces</b><small>PBR lights rock, metal, ice and glass like real materials. Fast quality always uses Simple.</small></div><div class="opts sopt" data-set="pbr"><button data-v="on">PBR</button><button data-v="off">Simple</button></div></div>
@@ -808,7 +809,7 @@ body:not(.touch) .srow2.to{display:none}
 <script>
 'use strict';
 // Versioning: next version -> next whole number (4.00), sub version -> +0.01 (3.01)
-const VERSION = '4.68';
+const VERSION = '4.69';
 const TAU = Math.PI * 2;
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
@@ -955,7 +956,7 @@ let save = { abil: {}, abTry: {}, seen: { k: {}, b: {} }, upv: 3, dust: 0, up: {
 const SAVE0 = JSON.stringify(save);
 let lastPacked = '';
 // V4.53 settings: device options with defaults
-const OPT0 = { vm: 100, vmu: 100, vfx: 100, shk: 100, fls: 100, fps: false, lk: 100, ret: 100, stk: 100, vib: true, bgd: 100, pbr: true, blm: 100, vol: 100, look: 'cinema', grn: 100, bars: true, ao: 100, m3d: true, lens: 100, dyn: 100, tab: 'audio' };
+const OPT0 = { vm: 100, vmu: 100, vfx: 100, shk: 100, fls: 100, fps: false, lk: 100, ret: 100, stk: 100, vib: true, bgd: 100, pbr: true, blm: 100, vol: 100, look: 'cinema', grn: 100, bars: true, ao: 100, m3d: true, lens: 100, dyn: 100, nbv: 100, tab: 'audio' };
 const O = k => { const o = save.opt || (save.opt = {}); return o[k] ?? OPT0[k]; };
 function loadSave() {
   try {
@@ -1394,6 +1395,86 @@ function drawLens() {
     g.disable(g.BLEND); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
     ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(L.c, 0, 0, n, n, X, Y, D, D); ctx.restore();
   }
+}
+// ================= VOLUMETRIC NEBULA (V4.69) =================
+// a real volume of gas behind the arena. For every pixel a ray walks through a block of 3D noise, and at each step asks
+// how much gas is there and how much light gets to it through the rest of the cloud. Rendered small and smoothed, since
+// gas has no sharp edges, and re-rendered every other frame while the picture in between just slides along.
+const FNB = `#version 300 es
+precision highp float; precision highp sampler3D; in vec2 p; out vec4 o; uniform float uZ; uniform int uMode; uniform sampler3D uN; uniform sampler2D uI;
+uniform vec2 uCam,uAsp; uniform float uT,uSteps,uAmt,uStorm; uniform vec3 uC0,uC1,uC2,uLC; uniform vec4 uL,uK,uBw; uniform vec3 uP[4],uPC[4];
+vec3 h3(vec3 c,float n){ c=mod(c,n); uvec3 v=uvec3(c)*uvec3(1664525u,1013904u,2654435u)+uvec3(1013904223u,374761393u,668265263u); v.x+=v.y*v.z; v.y+=v.z*v.x; v.z+=v.x*v.y; v^=v>>16u; v.x+=v.y*v.z; v.y+=v.z*v.x; v.z+=v.x*v.y; return vec3(v>>8u)/16777215.; }
+float pn(vec3 x,float n){ x*=n; vec3 i=floor(x),f=x-i,w=f*f*f*(f*(f*6.-15.)+10.); float r[8]; for(int k=0;k<8;k++){ vec3 e=vec3(k&1,(k>>1)&1,(k>>2)&1); r[k]=dot(normalize(h3(i+e,n)*2.-1.+1e-4),f-e); } return mix(mix(mix(r[0],r[1],w.x),mix(r[2],r[3],w.x),w.y),mix(mix(r[4],r[5],w.x),mix(r[6],r[7],w.x),w.y),w.z); }
+float wo(vec3 x,float n){ x*=n; vec3 i=floor(x),f=x-i; float d=1.; for(int a=-1;a<2;a++) for(int b=-1;b<2;b++) for(int c=-1;c<2;c++){ vec3 e=vec3(a,b,c),q=e+h3(i+e,n)-f; d=min(d,dot(q,q)); } return 1.-sqrt(d); }
+float bl(vec2 q){ return max(0.,1.-dot(q,q)); }
+vec4 g3(vec3 q){ return texture(uN,q); }
+float dens(vec3 q,float lod){ // how much gas is here
+  vec3 r=q*vec3(uK.w,1.,1.); float big=g3(r*.071+vec3(.37,.11,.5)).r; vec4 n=g3(r*.21+vec3(0,0,uT*.0035));
+  float d=n.r*.66+n.g*.36+(big-.5)*1.15-uK.x; if(d<-.12) return 0.;
+  if(lod>.5){ vec4 m=g3(r*.83+vec3(uT*.006,-uT*.004,0)+n.xyz*.09); d-=(1.-m.g)*uK.y*.36+(.5-m.r)*uK.y*.42; }
+  return clamp(d*2.6,0.,1.); }
+void main(){
+  if(uMode==0){ vec3 q=vec3(p*.5+.5,uZ); float a=pn(q,4.)*.5+pn(q,8.)*.25+pn(q,16.)*.125+pn(q,32.)*.0625; float w=wo(q,5.)*.6+wo(q,11.)*.28+wo(q,23.)*.12; o=vec4(clamp(a*1.25+.5,0.,1.),w,clamp(pn(q+.37,6.)+.5,0.,1.),1.); return; }
+  if(uMode==2){ ivec2 c=ivec2(gl_FragCoord.xy),z=textureSize(uI,0)-1; vec4 s=vec4(0); for(int y=-2;y<2;y++) for(int x=-2;x<2;x++) s+=texelFetch(uI,clamp(c+ivec2(x,y),ivec2(0),z),0); o=s/16.; return; } // evens out the 4x4 step pattern
+  vec2 s=p*uAsp; vec3 ro=vec3(uCam,0.),rd=vec3(s*.9,1.); ivec2 g=ivec2(gl_FragCoord.xy)&3; int b=g.x^g.y; float j=(float((b&1)*8+(g.y&1)*4+(b&2)+((g.y&2)>>1))+.5)/16.;
+  float zA=1.,zB=4.2,dz=(zB-zA)/uSteps,T=1.; vec3 L=vec3(uL.xy,uL.z),c=vec3(0);
+  float hole=uBw.w*smoothstep(uBw.z,uBw.z*.72,length(s-uBw.xy)),rim=uBw.w*exp(-pow((length(s-uBw.xy)-uBw.z)/.05,2.));
+  for(float i=0.;i<40.;i++){ if(i>=uSteps||T<.03) break; float z=zA+(i+j)*dz; vec3 q=ro+rd*z; vec2 v=q.xy-L.xy; float rr=length(v),tw=1.5*exp(-rr*1.35)*uL.w,cs=cos(tw),sn=sin(tw); vec3 k=vec3(L.xy+mat2(cs,sn,-sn,cs)*v,q.z); // gas winds up around the hole
+    float d=dens(k,1.)*smoothstep(zA,zA+.5,z)*smoothstep(zB,zB-.9,z)*(1.-hole*.9)*(1.+rim*2.5)*mix(1.,smoothstep(.12,.95,rr),uL.w); /* the hole has swallowed what was closest */ if(d<.004) continue;
+    vec3 l=L-q; float ld=length(l); l/=ld; float sh=dens(k+l*.16,0.)*.9+dens(k+l*.42,0.)*1.1+dens(k+l*.9,0.)*.9; // gas between here and the light
+    float mu=dot(l,normalize(rd)),ph=.55+.9*pow(max(mu,0.),5.),lit=(exp(-sh*2.7)+.2*exp(-sh*.6))*ph/(.75+ld*ld*.42);
+    float m=g3(k*.05+vec3(.7,.2,.1)).b,e=g3(k*.13+.4).b; vec3 col=mix(mix(uC0,uC1,smoothstep(.34,.66,m)),uC2,smoothstep(.52,.72,e)*.75);
+    float up=dens(k+vec3(-.12,.2,-.16),0.); col=mix(vec3(dot(col,vec3(.3,.55,.15))),col,.92); vec3 a=col*(.035+.3*exp(-up*3.4)); // soft light of the sector itself
+    a+=uLC*(col*.75+.12)*lit*uL.w*1.5; a+=col*pow(d,3.)*.10;
+    for(int n=0;n<4;n++){ float w=uP[n].z; if(w<=0.) continue; vec3 r=vec3(ro.xy+uP[n].xy*.9*1.7,1.7)-q; a+=uPC[n]*(col*.6+.25)/(.02+dot(r,r)/(w*w))*.05; }
+    if(uStorm>0.){ float cl=floor(uT*1.7),f=fract(uT*1.7); vec3 hh=h3(vec3(cl,3.,7.),4096.); vec3 r=vec3(ro.xy+(hh.xy*2.-1.)*uAsp*1.8,1.8+hh.z)-q; float fl=step(.45,fract(hh.x*7.3))*exp(-f*7.)*(.6+.4*sin(f*70.)); a+=vec3(.45,.75,1.)*fl*uStorm/(.05+dot(r,r)*2.2)*.16; }
+    a+=rim*vec3(.5,.28,1.)*.5; float al=1.-exp(-d*uK.z*dz*2.3); c+=T*al*a; T*=1.-al; }
+  c*=uAmt; c=c/(1.+c*.55); float al=(1.-T)*min(1.,uAmt); o=vec4(pow(max(c,0.),vec3(1./2.2))*sqrt(al+1e-4),al*.86); o.a=max(o.a,0.); }`;
+let NB = null, nbTry = false;
+function nebGL() {
+  if (nbTry) return NB && NB.ok ? NB : null; nbTry = true;
+  try {
+    const c = document.createElement('canvas'), g = c.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, preserveDrawingBuffer: true, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !window.EH_GL_ANY }); if (!g) return null;
+    const init = () => {
+      const p = g.createProgram(); for (const [t, s] of [[g.VERTEX_SHADER, V3O.replace('p=aP*2.', 'p=aP')], [g.FRAGMENT_SHADER, FNB]]) { const h = g.createShader(t); g.shaderSource(h, s); g.compileShader(h); if (!g.getShaderParameter(h, g.COMPILE_STATUS)) { console.warn('nebula shader', g.getShaderInfoLog(h)); return false; } g.attachShader(p, h); }
+      g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) return false; g.useProgram(p); const u = NB.u = {}; for (let i = 0, n = g.getProgramParameter(p, g.ACTIVE_UNIFORMS); i < n; i++) { const a = g.getActiveUniform(p, i); u[a.name] = g.getUniformLocation(p, a.name); }
+      g.bindVertexArray(g.createVertexArray()); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0); g.disable(g.BLEND);
+      // the block of noise is made once, slice by slice, on the graphics card
+      const n = 64, t3 = g.createTexture(), dm = g.createTexture(); NB.fb = g.createFramebuffer(); NB.t2 = g.createTexture(); g.uniform1i(u.uN, 0); g.uniform1i(u.uI, 1);
+      g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, NB.t2); for (const k of [g.TEXTURE_MIN_FILTER, g.TEXTURE_MAG_FILTER]) g.texParameteri(g.TEXTURE_2D, k, g.NEAREST); for (const k of [g.TEXTURE_WRAP_S, g.TEXTURE_WRAP_T]) g.texParameteri(g.TEXTURE_2D, k, g.CLAMP_TO_EDGE); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, 4, 4, 0, g.RGBA, g.UNSIGNED_BYTE, null);
+      g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_3D, dm); g.texImage3D(g.TEXTURE_3D, 0, g.RGBA8, 1, 1, 1, 0, g.RGBA, g.UNSIGNED_BYTE, null); for (const k of [g.TEXTURE_MIN_FILTER, g.TEXTURE_MAG_FILTER]) g.texParameteri(g.TEXTURE_3D, k, g.NEAREST);
+      g.activeTexture(g.TEXTURE2); g.bindTexture(g.TEXTURE_3D, t3); g.texStorage3D(g.TEXTURE_3D, 1, g.RGBA8, n, n, n); for (const k of [g.TEXTURE_MIN_FILTER, g.TEXTURE_MAG_FILTER]) g.texParameteri(g.TEXTURE_3D, k, g.LINEAR);
+      g.bindFramebuffer(g.FRAMEBUFFER, NB.fb); g.viewport(0, 0, n, n); g.uniform1i(u.uMode, 0); for (let i = 0; i < n; i++) { g.framebufferTextureLayer(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, t3, 0, i); if (!i && g.checkFramebufferStatus(g.FRAMEBUFFER) !== g.FRAMEBUFFER_COMPLETE) return false; g.uniform1f(u.uZ, (i + 0.5) / n); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); }
+      g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, NB.t2, 0); g.uniform1i(u.uN, 2); NB.w = 0; NB.f = -1; return true;
+    };
+    NB = { c, g, ok: false }; NB.ok = init(); c.addEventListener('webglcontextlost', e => { e.preventDefault(); NB.ok = false; }); c.addEventListener('webglcontextrestored', () => { NB.ok = init(); });
+  } catch (e) { NB = null; }
+  return NB && NB.ok ? NB : null;
+}
+const nebOn = () => O('nbv') > 0 && gfxTier() < 2 && !!nebGL();
+// every sector has its own weather: [how empty, how ragged, how thick, stretch]
+const NBW = [[0.52, 1, 2.6, 1], [0.5, 1.35, 3, 0.75], [0.54, 0.7, 2.2, 0.45], [0.48, 1.1, 3, 1], [0.5, 1.3, 3.6, 0.7], [0.56, 0.8, 2, 0.5], [0.54, 0.6, 1.9, 0.6], [0.47, 1.25, 3.2, 0.9], [0.5, 0.9, 3.4, 1.5], [0.48, 1.2, 3, 0.8]];
+let nbTick = 0;
+function drawNebula() {
+  const N = NB, g = N.g, u = N.u, t = gfxTier(), M = 1.06, every = t ? 3 : 2; // a little larger than the screen so it can slide
+  const w = Math.round(Math.min(t ? 300 : 440, W / 3)), h = Math.max(2, Math.round(w * H / W)), key = TH.name + w + 'x' + h + O('nbv');
+  const jump = Math.hypot(camX - N.cx, camY - N.cy) > 90 * U;
+  if (N.key !== key || !(N.f >= 0) || jump || ++nbTick % every === 0) {
+    N.key = key; N.f = rtime; N.cx = camX; N.cy = camY; const P = 0.5 / H, wb = gmode === 'world' && ow && ow.wb, li = s => s.split(',').map(v => Math.pow(v / 255, 2.2)), cam = [camX * P + sector * 1.7, -camY * P + sector * 0.9], S = (x, y) => [(x - camX) / H * 2, -(y - camY) / H * 2];
+    if (N.c.width !== w || N.c.height !== h) { N.c.width = w; N.c.height = h; } if (N.w !== w || N.h !== h) { N.w = w; N.h = h; g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, null); g.bindTexture(g.TEXTURE_2D, N.t2); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA8, w, h, 0, g.RGBA, g.UNSIGNED_BYTE, null); }
+    // the nearest hole is the lamp
+    let lx = CX, ly = CY, ls = 1, lc = TH.glow[0]; if (gmode === 'world' && ow) { ls = 0; let bd = 1e18; for (const H_ of owHoles) { const d = (H_.x - camX) ** 2 + (H_.y - camY) ** 2; if (d < bd) { bd = d; lx = H_.x; ly = H_.y; lc = H_.white ? '190,220,255' : TH.glow[0]; } } if (bd < 1e18) ls = clamp(1.6 - Math.sqrt(bd) / (1500 * U), 0, 1); }
+    const l = S(lx, ly), zl = 2; g.uniform4f(u.uL, cam[0] + l[0] * 0.9 * zl, cam[1] + l[1] * 0.9 * zl, zl, ls * (1 + bhPulse * 0.6));
+    g.uniform3fv(u.uLC, li(lc)); [0, 1, 2].forEach(i => { const c = li(wb && ow.wb.k === 'm' ? ['255,176,78', '255,214,140', '214,120,46'][i] : TH.neb[i]), m = Math.max(...c, 0.02), f = Math.pow(0.5 / m, 0.45); g.uniform3fv(u['uC' + i], c.map(v => v * f)); }); // dark palettes are lifted, bright ones held back
+    const si = SECTORS.findIndex(s => s.neb === TH.neb), K = NBW[si] || (wb ? [0.5, 1, 2.6, 0.8] : NBW[0]); g.uniform4fv(u.uK, K); g.uniform1f(u.uStorm, si === 7 ? 1 : 0);
+    const pts = []; if (O('dyn') > 0) for (const e of dynX) { const f = 1 - (rtime - e.t0) / e.life; if (f > 0 && f <= 1) pts.push([e.x, e.y, e.r / H * 1.5, e.col, e.i * f * 0.5]); } if (boss && boss.t0 != null) pts.push([boss.x, boss.y, boss.R * 3 / H, TH.boss, 0.7]); pts.sort((a, b) => b[4] * b[2] - a[4] * a[2]);
+    const pv = [], pc = []; for (let i = 0; i < 4; i++) { const q = pts[i]; if (!q) { pv.push(0, 0, 0); pc.push(0, 0, 0); continue; } pv.push(...S(q[0], q[1]), q[2]); li(q[3]).forEach(v => pc.push(v * q[4])); } g.uniform3fv(u['uP[0]'], pv); g.uniform3fv(u['uPC[0]'], pc);
+    if (bw) { const b = S(bw.x, bw.y); g.uniform4f(u.uBw, b[0], b[1], Math.max(0.02, bw.r / H * 2), 1 - Math.min(1, bw.r / bw.max)); } else g.uniform4f(u.uBw, 0, 0, 1, 0);
+    g.uniform2fv(u.uCam, cam); g.uniform2f(u.uAsp, W / H * M, M); g.uniform1f(u.uT, rtime % 3000); g.uniform1f(u.uSteps, t ? 18 : 28); g.uniform1f(u.uAmt, O('nbv') / 100 * (wb && ow.wb.k === 'm' ? 1.5 : 0.76));
+    g.viewport(0, 0, w, h); g.bindFramebuffer(g.FRAMEBUFFER, N.fb); g.activeTexture(g.TEXTURE1); g.bindTexture(g.TEXTURE_2D, null); g.uniform1i(u.uMode, 1); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+    g.bindFramebuffer(g.FRAMEBUFFER, null); g.bindTexture(g.TEXTURE_2D, N.t2); g.uniform1i(u.uMode, 2); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+  }
+  const k = 0.5 / 3.4, dx = (N.cx - camX) * k, dy = (N.cy - camY) * k; ctx.globalAlpha = 1; ctx.drawImage(N.c, W / 2 * (1 - M) + dx, H / 2 * (1 - M) + dy, W * M, H * M);
 }
 // ================= 3D DRONES AND BOSSES (V4.68) =================
 // every machine is a list of parts. A part is a mesh made once from the kit below, plus a function that says where it
@@ -8431,8 +8512,8 @@ function draw() {
   ctx.save();
   const shk = shake * O('shk') / 100;
   if (shk > 0) ctx.translate(shk * 0.5 * (Math.sin(rtime * 61.3) + 0.5 * Math.sin(rtime * 23.7)) / 1.5, shk * 0.5 * (Math.cos(rtime * 57.1) + 0.5 * Math.cos(rtime * 19.3)) / 1.5);
-  ctx.drawImage(neb, -20 + nebOX, -20 + nebOY);
-  ctx.globalCompositeOperation = 'lighter'; drawStars(); ctx.globalCompositeOperation = 'source-over'; pbrT = LOW ? 3 : 4; drawField(); drawLens();
+  const nv = nebOn(); if (nv) { ctx.fillStyle = TH.base === '#332b1a' ? '#2c2415' : TH.base; ctx.fillRect(-40, -40, W + 80, H + 80); } else ctx.drawImage(neb, -20 + nebOX, -20 + nebOY);
+  ctx.globalCompositeOperation = 'lighter'; drawStars(); ctx.globalCompositeOperation = 'source-over'; if (nv) drawNebula(); /* thick gas hides the stars behind it */ pbrT = LOW ? 3 : 4; drawField(); drawLens();
   ctx.translate(W / 2 - camX, H / 2 - camY); worldM = ctx.getTransform();
   if (gmode === 'world' && mode === 'play') drawHoles();
   else {
