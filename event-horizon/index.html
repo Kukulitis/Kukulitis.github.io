@@ -829,7 +829,7 @@ body.pad,body.pad *{cursor:none!important}
 <script>
 'use strict';
 // Versioning: next version -> next whole number (4.00), sub version -> +0.01 (3.01)
-const VERSION = '4.81';
+const VERSION = '4.82';
 const TAU = Math.PI * 2;
 const cv = document.getElementById('c'); let ctx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
@@ -8611,7 +8611,7 @@ function volumetric() {
     X.setTransform(1, 0, 0, 1, 0, 0); X.globalAlpha = 1; X.globalCompositeOperation = 'multiply';
     // drifting dust, then falloff and colour
     const F = volFogTex(), fs = 150 * U / NT * 4 * q, ox = -((camX * 0.8 + rtime * 9 * U) * q / fs % NT + NT) % NT, oy = -((camY * 0.8 + rtime * 4 * U) * q / fs % NT + NT) % NT;
-    X.setTransform(fs, 0, 0, fs, 0, 0); for (let y = oy; y * fs < h; y += NT) for (let x = ox; x * fs < w; x += NT) X.drawImage(F, x, y);
+    X.setTransform(fs, 0, 0, fs, ox * fs, oy * fs); X.fillStyle = X.createPattern(F, 'repeat'); X.fillRect(-ox - 1, -oy - 1, w / fs + 2, h / fs + 2); // one surface: separate tiles leave bright seams
     X.setTransform(1, 0, 0, 1, 0, 0);
     const g = X.createRadialGradient(lx, ly, Math.min(R * 0.5, l.r * q * 0.9), lx, ly, R), c = l.c.split(',').map(Number);
     for (const [t, v] of [[0, 1], [0.12, 0.78], [0.3, 0.52], [0.55, 0.26], [0.8, 0.08], [1, 0]]) g.addColorStop(t, `rgb(${c.map(n => n * v | 0)})`);
