@@ -562,6 +562,21 @@ body:not(.touch) .srow2.to{display:none}
 .skown .sm{display:none}
 @media (max-width:520px){.skown .lg{display:none}.skown .sm{display:inline}.skown{padding:8px 10px;gap:7px}}
 @media (max-height:520px){.skgrid{grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}.skgrid .skc{padding:6px 4px}.skgrid .skc canvas{width:40px;height:40px}}
+/* V4.81: nothing behind a button or a text may make it hard to read */
+#menu .play,#over .play,#over .sec,#over .tile,#pause .play,#pause .ib,#menu .ib,#mpOut .play,#mpOut .ib,#login .buy{backdrop-filter:blur(9px) brightness(.5);-webkit-backdrop-filter:blur(9px) brightness(.5)}
+#menu .play,#over .play,#pause .play,#mpOut .play{background-color:rgba(24,12,8,.86)}#over .sec,#over .tile,#pause .ib,#menu .ib,#mpOut .ib{background-color:rgba(9,12,22,.86)}#menu .ib:hover,#over .sec:hover,#pause .ib:hover{background-color:rgba(34,40,60,.92)}
+@media (max-height:640px){#over .hole{height:7vmin}#over .top .h2{font-size:30px}.ostat{margin-bottom:8px;font-size:12px}#over .bot{padding-bottom:4px}}
+#pause{background:rgba(3,5,12,.58);backdrop-filter:blur(9px) brightness(.7);-webkit-backdrop-filter:blur(9px) brightness(.7)}
+#pause .keys{padding:14px 20px;border-radius:14px;background:rgba(6,8,16,.55);border:1px solid var(--line)}
+#login #lgSub{padding:10px 16px;border-radius:12px;background:rgba(5,7,14,.8)}#login #lgU{background:rgba(5,7,14,.88)}#login #lgGo{background-color:rgba(8,26,26,.92)}
+#menu .meta,#menu .hint{text-shadow:0 0 8px #000,0 1px 3px #000}
+#roadmap{background:linear-gradient(180deg,rgba(3,5,12,.94),rgba(3,5,12,.8) 12%,rgba(3,5,12,.3) 24%,rgba(3,5,12,.3) 76%,rgba(3,5,12,.88))}
+.mcard{background:rgba(7,9,18,.93)}
+.ostat{margin:0 auto 12px;font-size:13px;color:var(--dim);text-shadow:0 0 8px #000,0 1px 3px #000}.ostat b{color:#fff;font-weight:600}.ostat i{display:inline-block;width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.5;margin:0 10px 3px}
+button:focus-visible,.gnode:focus-visible,.pf{outline:2px solid #8fe9ff!important;outline-offset:3px;box-shadow:0 0 0 6px rgba(120,230,255,.16),0 0 26px rgba(120,230,255,.35)!important}
+body.pad,body.pad *{cursor:none!important}
+@media (max-width:900px) and (min-height:521px){#garage .gnode:not(.cmp) .srn{white-space:normal;line-height:1.12;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}}
+@media (prefers-reduced-motion:reduce){.a1,.a2,.a3,.a4,.a5{animation-duration:.01s!important;animation-delay:0s!important}}
 </style>
 </head>
 <body>
@@ -597,6 +612,7 @@ body:not(.touch) .srow2.to{display:none}
     <div class="big a2" id="oScore">0</div>
     <div class="a2" id="oBestWrap"></div>
     <div class="tiles a3" id="oTiles"></div>
+    <div class="ostat a3" id="oStat"></div>
     <div class="row a4" style="max-width:460px"><button class="sec" id="ovMenu">Menu</button><button class="sec" id="ovShop">Upgrade<i class="dotn hidden" id="ovDot"></i></button><button class="play sm" id="again"><span class="pm">RETRY</span><span class="ps" id="againSub"></span></button></div>
   </div>
 </div>
@@ -813,7 +829,7 @@ body:not(.touch) .srow2.to{display:none}
 <script>
 'use strict';
 // Versioning: next version -> next whole number (4.00), sub version -> +0.01 (3.01)
-const VERSION = '4.80';
+const VERSION = '4.81';
 const TAU = Math.PI * 2;
 const cv = document.getElementById('c'); let ctx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
@@ -828,7 +844,7 @@ const isTouch = () => document.body.classList.contains('touch');
 const FONT = '"Chakra Petch", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
 let SAT = 0, SAB = 0, SAL = 0, SAR = 0, gameStart = 0;
 function readSafe() { const cs = getComputedStyle($('safe')); SAT = parseFloat(cs.paddingTop) || 0; SAB = parseFloat(cs.paddingBottom) || 0; SAL = parseFloat(cs.paddingLeft) || 0; SAR = parseFloat(cs.paddingRight) || 0; }
-function buzz(p) { if (typeof save !== 'undefined' && save.opt && save.opt.vib === false) return; try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} }
+function buzz(p) { if (pad.on) padRumble(Array.isArray(p) ? p.reduce((a, b) => a + b, 0) : p, Array.isArray(p) ? 0.8 : clamp(p / 90, 0.2, 0.8)); if (typeof save !== 'undefined' && save.opt && save.opt.vib === false) return; try { if (navigator.vibrate) navigator.vibrate(p); } catch (e) {} }
 
 // ================= ICONS (shared by HTML and canvas) =================
 const C = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0`;
@@ -960,6 +976,56 @@ let save = { abil: {}, abTry: {}, seen: { k: {}, b: {} }, upv: 3, dust: 0, up: {
 const SAVE0 = JSON.stringify(save);
 let lastPacked = '';
 // V4.53 settings: device options with defaults
+// ================= CONTROLLER (V4.81) =================
+// left stick moves, right stick aims and fires, triggers and buttons for the rest. In menus the stick or D-pad jumps
+// between buttons. The last thing you touched decides which hints are shown.
+const pad = { on: false, x: 0, y: 0, ax: 0, ay: 0, aim: false, fire: false, b: [], el: null, rep: 0, seen: false, i: -1 };
+function padRumble(ms, k) { if (!pad.on || O('vib') === false) return; try { const g = navigator.getGamepads()[pad.i], v = g && g.vibrationActuator; if (v) v.playEffect('dual-rumble', { duration: Math.min(400, ms), strongMagnitude: k, weakMagnitude: Math.min(1, k * 1.3) }).catch(() => {}); } catch (e) {} }
+function padUse(on) { if (pad.on === on) return; pad.on = on; document.body.classList.toggle('pad', on); if (!on) { pad.x = pad.y = 0; pad.aim = pad.fire = false; if (keys.Tab && pad.map) keys.Tab = false; pad.map = false; padFocus(null); } if (paused) buildKeysRef(); const h = $('ctrlHint'); if (h && mode === 'menu') h.textContent = ctrlText(); }
+const ctrlText = () => pad.on ? 'Left stick moves · Right stick aims and fires · LT dash · RB bomb' : isTouch() ? 'Left thumb moves · Right thumb aims and fires' : 'WASD move · Mouse aim and fire · Shift dash · E bomb';
+function padFocus(el) { if (pad.el === el) return; if (pad.el) pad.el.classList.remove('pf'); pad.el = el; if (el) { el.classList.add('pf'); if (el.scrollIntoView) el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); if (pad.on) sfx.ui && 0; } }
+function padRoot() { // whatever lies on top is what the controller steers
+  if (!$('owPick').classList.contains('hidden')) return $('owPick'); const L = [...document.querySelectorAll('.ov')].filter(e => !e.classList.contains('hidden') && e.offsetParent !== undefined && e.getClientRects().length); if (!L.length) return null;
+  const z = e => +getComputedStyle(e).zIndex || 0; return L.reduce((a, b) => z(b) >= z(a) ? b : a);
+}
+function padItems(R) { const M = R.querySelector('#bxM:not(.hidden)') || R; return [...M.querySelectorAll('button,.gnode,.skc,.mcd,.owcard,input.fld,[role=button]')].filter(e => { if (e.disabled || e.classList.contains('hidden')) return false; const r = e.getBoundingClientRect(); return r.width > 4 && r.height > 4 && getComputedStyle(e).visibility !== 'hidden'; }); }
+function padMove(R, dx, dy) {
+  const I = padItems(R); if (!I.length) return; if (!pad.el || !I.includes(pad.el)) { padFocus(I.find(e => e.classList.contains('play')) || I[0]); return; }
+  if (R.id === 'roadmap' && dy) { $(dy > 0 ? 'mDn' : 'mUp').click(); return; }
+  const a = pad.el.getBoundingClientRect(), cx = a.left + a.width / 2, cy = a.top + a.height / 2; let best = null, bd = 1e9;
+  for (const e of I) { if (e === pad.el) continue; const r = e.getBoundingClientRect(), gx = Math.max(r.left - a.right, a.left - r.right, 0), gy = Math.max(r.top - a.bottom, a.top - r.bottom, 0), ex = r.left + r.width / 2 - cx, ey = r.top + r.height / 2 - cy, along = ex * dx + ey * dy; if (along <= 3) continue; if (dx ? gx === 0 && Math.abs(ex) < 6 : gy === 0) continue; const d = dx ? gx + gy * 4 + Math.abs(ey) * 0.3 : gy + gx * 2.2 + Math.abs(ex) * 0.3; if (d < bd) { bd = d; best = e; } }
+  if (best) padFocus(best);
+}
+function padBack(R) { const id = { over: 'ovMenu', cleared: 'clHome', modes: 'mdBack', tutAsk: 'taSkip', mpOut: 'mpQuit' }[R && R.id]; if (id) { $(id).click(); return; } for (const t of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(t, { code: 'Escape', key: 'Escape', bubbles: true })); }
+function padPoll(dt) {
+  if (!navigator.getGamepads || (!pad.seen && document.hidden)) return; let g = null; try { for (const q of navigator.getGamepads()) if (q && q.connected && q.axes.length >= 2 && q.buttons.length >= 8 && (!g || q.index === pad.i)) g = q; } catch (e) { return; }
+  if (!g) { if (pad.seen) { pad.seen = false; pad.b = []; if (pad.on && mode === 'play' && !paused) setPause(true); padUse(false); } return; }
+  pad.seen = true; pad.i = g.index; const dz = (x, y, lo) => { const l = Math.hypot(x, y); if (l < lo) return [0, 0, 0]; const k = Math.min(1, (l - lo) / (0.95 - lo)) / l; return [x * k, y * k, l]; }, B = i => { const b = g.buttons[i]; return !!b && (b.pressed || b.value > 0.35); };
+  const L = dz(g.axes[0] || 0, g.axes[1] || 0, 0.18), R = dz(g.axes[2] || 0, g.axes[3] || 0, 0.28), now = g.buttons.map((b, i) => B(i)), hit = i => now[i] && !pad.b[i]; let ux = L[0] + (now[15] ? 1 : 0) - (now[14] ? 1 : 0), uy = L[1] + (now[13] ? 1 : 0) - (now[12] ? 1 : 0);
+  if (now.some((v, i) => v && !pad.b[i]) || L[2] > 0.4 || R[2] > 0.4) { if (!pad.on) { padUse(true); if (!now.some((v, i) => v && !pad.b[i])) { pad.b = now; return; } } if (now.some((v, i) => v && !pad.b[i])) audio(); }
+  if (!pad.on) { pad.b = now; return; }
+  const cr = crate && !$('crate').classList.contains('hidden'), play = mode === 'play' && !paused && !owChoosing;
+  if (cr) { if (hit(0) || hit(7)) crInput('go'); if (hit(1)) crInput('back'); pad.b = now; return; }
+  if (hit(9) && mode === 'play') { setPause(!paused); pad.b = now; return; }
+  if (play && !(ow && ow.out)) {
+    padFocus(null); const l = Math.hypot(ux, uy); if (l > 1) { ux /= l; uy /= l; } pad.x = ux; pad.y = uy; pad.aim = R[2] > 0; if (pad.aim) { pad.ax = R[0]; pad.ay = R[1]; } pad.fire = R[2] > 0.45 || now[7];
+    if (hit(6) || hit(0) || hit(4)) wantDash = true; if (hit(5) || hit(2) || hit(1)) wantBomb = true; if (gmode === 'world' && now[8] !== !!pad.map) { pad.map = now[8]; keys.Tab = now[8]; }
+  } else {
+    pad.x = pad.y = 0; pad.aim = pad.fire = false; const T = padRoot(); if (T) {
+      const d = Math.abs(ux) > Math.abs(uy) ? [Math.sign(ux), 0] : [0, Math.sign(uy)], far = Math.max(Math.abs(ux), Math.abs(uy)) > 0.55; pad.rep -= dt; if (!far) { pad.rep = 0; pad.held = false; } else if (pad.rep <= 0) { padMove(T, d[0], d[1]); pad.rep = pad.held ? 0.13 : 0.36; pad.held = true; }
+      if (pad.el && !pad.el.isConnected) { const I = padItems(T), r = pad.er; padFocus(null); if (r && I.length) padFocus(I.reduce((a, b) => { const q = e => { const z = e.getBoundingClientRect(); return Math.hypot(z.left - r.left, z.top - r.top); }; return q(b) < q(a) ? b : a; })); } if (pad.el) pad.er = pad.el.getBoundingClientRect();
+      if (hit(0)) { if (!pad.el || !padItems(T).includes(pad.el)) padMove(T, 0, 1); else if (pad.el.tagName === 'INPUT') pad.el.focus(); else pad.el.click(); } if (hit(1) && T.id !== 'menu' && T.id !== 'login' && T.id !== 'owPick') { padBack(T); padFocus(null); }
+      if (R[2] > 0) { const s = [...T.querySelectorAll('*')].find(e => e.scrollHeight > e.clientHeight + 20 && /auto|scroll/.test(getComputedStyle(e).overflowY)); if (s) s.scrollTop += R[1] * 900 * dt; }
+    }
+  }
+  pad.b = now;
+}
+for (const e of ['mousemove', 'mousedown', 'touchstart']) addEventListener(e, v => { if (pad.on && (e !== 'mousemove' || Math.hypot(v.movementX || 0, v.movementY || 0) > 2)) padUse(false); }, { passive: true, capture: true });
+addEventListener('keydown', e => { if (pad.on && e.isTrusted) padUse(false); }, true);
+// ================= A STORY BOSS GOES DOWN (V4.81) =================
+let bkW = null; // where and when: bends the light and leaves a dying star for a moment
+function bossFall(x, y) { bkW = { x, y, t: time, c: TH.boss }; fluidBoom(x, y, 105 * U, TH.boss, 1.1, 0.9); burst(x, y, 150, TH.boss, 760, 1.8, 2.6); burst(x, y, 60, '255,246,235', 1050, 1, 2); ring(x, y, 520, '255,250,240', 0.7, 6); ring(x, y, 900, TH.boss, 1.5, 3); shake = Math.max(shake, 30); flash = Math.max(flash, 0.5); flashCol = '255,240,215'; sfx.boom(1.9); tone(44, 2.4, 'sine', 0.24, 18); noise(2, 0.24, 3800, 60); buzz([110, 40, 180]); }
+function drawBossFall() { if (!bkW) return; const a = time - bkW.t; if (a > 2.2 || a < 0) { bkW = null; return; } ctx.save(); ctx.translate(bkW.x, bkW.y); const k = Math.exp(-a * 2.1); softRays(ctx, 14 * U, 520 * U * (0.5 + a), bkW.c, 0.5 * k, 14, rtime); ctx.globalCompositeOperation = 'lighter'; soft(ctx, 0, 0, 260 * U * (0.7 + a * 0.5), bkW.c, 0.75 * k); soft(ctx, 0, 0, 70 * U, '255,246,232', Math.min(1, 1.2 * Math.exp(-a * 4))); ctx.restore(); }
 // ================= QUALITY LEVELS (V4.79) =================
 // every effect has its own level: 0 off, 1 fast, 2 medium, 3 high, 4 ultra. A preset sets them all; changing one makes it
 // 'custom'. 'auto' starts at high and steps down when frames run slow (gfxAuto 0..3, 3 = the lightest mix there is).
@@ -1399,6 +1465,7 @@ function drawLens() {
   else { const E = rh * 3.5 * Math.sqrt(amt); list.push({ x: CX, y: CY, E, R: E * 4.2, h: rh, s: 1, d: 0 }); }
   list.sort((a, b) => a.d - b.d); list.length = Math.min(list.length, [0, 1, 1, 3, 4][LV]);
   if (bw && bw.r < bw.max) list.push({ x: bw.x, y: bw.y, E: 1, R: Math.min(620, bw.max * 1.15), h: 0, s: 0, wr: bw.r, wa: 26 * U * amt * (1 - bw.r / bw.max) });
+  if (bkW) { const a = time - bkW.t; if (a > 0 && a < 1.1) { const wr = 40 * U + a * 640 * U; list.push({ x: bkW.x, y: bkW.y, E: 1, R: Math.min(900, wr + 110 * U), h: 0, s: 0, wr, wa: 54 * U * amt * Math.pow(1 - a / 1.1, 1.3) }); } }
   { const a = finAge() - WB_DIE; if (a > 0 && a < 1.5) { const wr = 60 * U + a * 820 * U; list.push({ x: 0, y: 0, E: 1, R: Math.min(1150, wr + 130 * U), h: 0, s: 0, wr, wa: 74 * U * amt * Math.pow(1 - a / 1.5, 1.3) }); } }
   for (const l of list) {
     const sx = l.x - camX + W / 2, sy = l.y - camY + H / 2; if (sx < -l.R || sy < -l.R || sx > W + l.R || sy > H + l.R) continue;
@@ -2366,7 +2433,8 @@ let bhMass = 1, rh = 20, shake = 0, flash = 0, flashCol = '255,255,255', timeSca
 let waveTimer = 0, clearing = false, paused = false, deadTimer = 0, overTimer = 0, swallowed = 0, kills = 0;
 let ship = null, bullets = [], ebullets = [], asts = [], drones = [], boss = null, missiles = [], dust = [];
 let parts = [], rings = [], texts = [], pickups = [], queue = [];
-let barrCD = 0, defA = 0, bw = null, bwId = 0, pw = freshPw(), fireCD = 0, wantBomb = false, wantDash = false;
+try { if (matchMedia('(prefers-reduced-motion: reduce)').matches) { OPT0.shk = 0; OPT0.fls = 50; } } catch (e) {}
+let runT0 = 0, barrCD = 0, defA = 0, bw = null, bwId = 0, pw = freshPw(), fireCD = 0, wantBomb = false, wantDash = false;
 let chain = 0, chainT = 0, surgeT = 22, surgeWarn = 0, surge = 0, surgeK = 1, muted = false, ghosts = [], nextBeat = 0, beat = 0;
 let runDust = 0, secDust = 0, secScore = 0, sectorsCleared = 0, missileCD = 0, satA = 0, satCD = 0, shieldReT = 0, beamPath = null;
 let warpT = 0, warpSwapped = false, nextSec = 1, dustSndT = 0;
@@ -3309,7 +3377,7 @@ function startRun(sec, keepMode) {
   ow = null; owChoosing = false; $('owPick').classList.add('hidden');
   tut = null; $('tutBox').classList.add('hidden');
   calcStats();
-  score = 0; dispScore = 0; lives = S.lives; bombs = S.bombs; maxMult = 1; swallowed = 0; kills = 0; runDust = 0; sectorsCleared = 0;
+  runT0 = time; score = 0; dispScore = 0; lives = S.lives; bombs = S.bombs; maxMult = 1; swallowed = 0; kills = 0; runDust = 0; sectorsCleared = 0;
   pw = freshPw(); mult = 1; lastMultInt = 1; bestFlag = false; newBestT = 0; runBest = save.best;
   save.sel = sec; persist();
   follow = save.cam !== 'fixed';
@@ -3551,6 +3619,7 @@ function killBoss() {
     const x = b.x + rand(-40, 40) * U, y = b.y + rand(-40, 40) * U;
     burst(x, y, 70, k % 2 ? TH.boss : '255,240,200', 380, 1.8, 3); ring(x, y, 160 + k * 40, TH.boss, 0.8, 4); sfx.boom(1.4); fluidBoom(x, y, (50 + k * 8) * U, k % 2 ? TH.boss : '255,150,60', 1.1, 1.1);
   } });
+  queue.push({ t: 1.16, f: () => bossFall(b.x, b.y) });
   save.orbs = save.orbs || { void: 0, stellar: 0 }; save.orbs.void++; secOrbs++; persist();
   announce('Boss defeated', { big: true, sub: '+1 ship  ·  +1 bomb  ·  +1 Void Orb', col: TH.boss, dur: 2.8, now: true });
   shake = 32; buzz([80, 50, 160]); flash = 0.8; flashCol = '255,220,170'; slowmo(0.2, 2);
@@ -3590,6 +3659,7 @@ function gameOver() {
     (gmode === 'waves' ? `<div class="tile"><b>${wv}</b><span>${nbw ? 'Wave · best!' : 'Wave (best ' + save.bestWave + ')'}</span></div>` : `<div class="tile"><b>${sector}</b><span>Sector</span></div>`) +
     `<div class="tile m"><b>+${fmt(runDust)}</b><span>Stardust</span></div>` +
     `<div class="tile"><b>${kills}</b><span>Kills</span></div>`;
+  { const q = Math.max(0, Math.round(time - runT0)); $('oStat').innerHTML = `Survived <b>${Math.floor(q / 60)}:${String(q % 60).padStart(2, '0')}</b><i></i>Best multiplier <b>×${maxMult.toFixed(1)}</b>`; }
   $('againSub').textContent = gmode === 'waves' ? 'Endless Waves' : 'Sector ' + save.sel;
   $('ovDot').classList.toggle('hidden', !affordable());
   show('over');
@@ -3637,11 +3707,11 @@ function refreshMenu() {
   $('shopDot').classList.toggle('hidden', !affordable());
   $('ver').textContent = 'V ' + VERSION;
   $('pilotBtn').querySelector('span').textContent = cloudUser ? (save.name || cloudUser) : 'Profile';
-  $('ctrlHint').textContent = isTouch() ? 'Left thumb moves · Right thumb aims and fires' : 'WASD move · Mouse aim and fire · Shift dash · E bomb';
+  $('ctrlHint').textContent = ctrlText();
 }
 function buildKeysRef() {
   const k = s => `<span class="kc">${s}</span>`;
-  $('keysRef').innerHTML = isTouch()
+  $('keysRef').innerHTML = pad.on ? `<span>${k('L')}</span><span>Move</span><span>${k('R')} ${k('RT')}</span><span>Aim and fire</span><span>${k('LT')} ${k('A')}</span><span>Dash</span><span>${k('RB')} ${k('X')}</span><span>Gravity bomb</span>${gmode === 'world' ? `<span>${k('View')}</span><span>Galaxy map (hold)</span>` : ''}<span>${k('B')}</span><span>Back</span>` : isTouch()
     ? '<span>Left thumb</span><span>Move</span><span>Right thumb</span><span>Aim and fire</span><span>Hold still</span><span>Auto-aim</span>'
     : `<span>${k('W')}${k('A')}${k('S')}${k('D')}</span><span>Move</span><span>${k('Mouse')}</span><span>Aim and fire</span><span>${k('Shift')}</span><span>Dash</span><span>${k('E')}</span><span>Gravity bomb</span>${gmode === 'world' ? `<span>${k('Tab')}</span><span>Galaxy map (hold)</span>` : ''}<span>${k('M')}</span><span>Mute</span>`;
 }
@@ -5048,7 +5118,7 @@ function startTutorial() {
   gmode = 'story';
   if (!cloudUser) { goMenu(); return; }
   calcStats();
-  score = 0; dispScore = 0; lives = S.lives; bombs = S.bombs; maxMult = 1; swallowed = 0; kills = 0; runDust = 0; sectorsCleared = 0;
+  runT0 = time; score = 0; dispScore = 0; lives = S.lives; bombs = S.bombs; maxMult = 1; swallowed = 0; kills = 0; runDust = 0; sectorsCleared = 0;
   pw = freshPw(); mult = 1; lastMultInt = 1; bestFlag = false; newBestT = 0; runBest = save.best;
   follow = save.cam !== 'fixed';
   tut = { i: -1, c: 0, wait: 0, bc: null, doneT: 0, timer: 0 };
@@ -7202,6 +7272,7 @@ function update(dt, rdt) {
     if (keys.KeyA || keys.ArrowLeft) ix -= 1; if (keys.KeyD || keys.ArrowRight) ix += 1;
     if (keys.KeyW || keys.ArrowUp) iy -= 1; if (keys.KeyS || keys.ArrowDown) iy += 1;
     if (stick) { const sK = O('stk') / 100, sx = (stick.x - stick.ox) / STICK * sK, sy = (stick.y - stick.oy) / STICK * sK, sl = Math.hypot(sx, sy); if (sl > 0.12) { const k = Math.min(1, (sl - 0.12) / 0.75) / sl; ix += sx * k; iy += sy * k; } }
+    if (pad.on) { ix += pad.x; iy += pad.y; }
     const len = Math.hypot(ix, iy); if (len > 1) { ix /= len; iy /= len; }
     const thrust = 560 * U * S.thrust;
     ship.vx += ix * thrust * dt; ship.vy += iy * thrust * dt; ship.thr = Math.min(1, len);
@@ -7222,6 +7293,8 @@ function update(dt, rdt) {
       const adx = aimT.x - aimT.ox, ady = aimT.y - aimT.oy;
       if (Math.hypot(adx, ady) > 14) ship.ang = assistAim(Math.atan2(ady, adx));
       else { const tg = nearestTarget(); if (tg) ship.ang = Math.atan2(tg.y - ship.y, tg.x - ship.x); }
+    } else if (pad.on) {
+      if (pad.aim) ship.ang = assistAim(Math.atan2(pad.ay, pad.ax)); else if (pad.fire) { const tg = nearestTarget(); if (tg) ship.ang = Math.atan2(tg.y - ship.y, tg.x - ship.x); } else if (Math.hypot(pad.x, pad.y) > 0.3) { const q = Math.atan2(pad.y, pad.x) - ship.ang; ship.ang += Math.atan2(Math.sin(q), Math.cos(q)) * Math.min(1, dt * 10); }
     } else if (!isTouch()) ship.ang = Math.atan2(my - H / 2 + camY - ship.y, mx - W / 2 + camX - ship.x);
     else { const tg = nearestTarget(); if (tg) ship.ang = Math.atan2(tg.y - ship.y, tg.x - ship.x); }
     if (ship.inv > 0) ship.inv -= dt;
@@ -7300,7 +7373,7 @@ function update(dt, rdt) {
   // ---- weapons ----
   fireCD -= dt; beamPath = null;
   if (ship && mode === 'play') {
-    const firing = (mdown || keys.Space || aimT) && !(gmode === 'world' && owChoosing);
+    const firing = (mdown || keys.Space || aimT || pad.fire) && !(gmode === 'world' && owChoosing);
     if (pw.beam > 0 && firing) {
       traceBeam(TG, dt);
     } else if (firing && fireCD <= 0) {
@@ -8884,7 +8957,9 @@ function drawHUDi(W, H) {
   if (pw.shield > 0) { badge(bx, by, 14, 'shieldpk', PICK.shield.c, 1, pw.shield > 1 ? '×' + pw.shield : '', false); bx += 38; }
   else if (S.shieldRe && ship) { ctx.save(); ctx.globalAlpha *= 0.55; badge(bx, by, 14, 'shieldpk', PICK.shield.c, shieldReT / S.shieldRe, '', false); ctx.restore(); bx += 38; }
   const timers = [['multi', PICK.multi.c, pw.multi, S.multiDur], ['rapid', PICK.rapid.c, pw.rapid, S.rapidDur], ['seekpk', PICK.seek.c, pw.seek, S.seekDur], ['u_drones', PICK.sats.c, pw.sats, S.satsDur], ['u_beam', PICK.beam.c, pw.beam, S.beamDur], ['u_time', PICK.slow.c, pw.slow, S.slowDur], ['deflpk', PICK.defl.c, pw.defl, S.deflDur], ['barrpk', PICK.barr.c, pw.barr, S.barrDur], ['wellpk', PICK.well.c, pw.well, S.wellDur]];
-  if (gmode === 'world' && ow) drawUpPanel(W, H, touch);
+  if (gmode === 'world' && ow) { // on a narrow screen the big messages need this space
+    const an = touch && W < 700 && ann ? clamp(Math.min(ann.t / 0.3, (ann.dur - ann.t) / 0.45), 0, 1) : 0; if (an < 0.98) { ctx.save(); ctx.globalAlpha *= 1 - an; drawUpPanel(W, H, touch); ctx.restore(); }
+  }
   else for (const [ic, c, t, mxT] of timers) if (t > 0) { badge(bx, by, 14, ic, c, t / mxT, '', t < 2.5); bx += 38; }
   // desktop: dash + bomb
   if (!touch && ship) {
@@ -8895,7 +8970,7 @@ function drawHUDi(W, H) {
     badge(xd, y, r, 'dash', '120,235,255', rdy ? 1 : 1 - ship.dcd / S.dashCD, '', false); ctx.restore();
     ctx.save(); if (bombs <= 0 && !devGod) ctx.globalAlpha *= 0.45;
     badge(xb, y, r, 'bombbay', PICK.bomb.c, bombs > 0 || devGod ? 1 : 0, devGod ? '∞' : String(bombs), false); ctx.restore();
-    ctx.save(); ctx.globalAlpha *= 0.7; keycap(xd, H - 12, 'SHIFT'); keycap(xb, H - 12, 'E'); ctx.restore();
+    ctx.save(); ctx.globalAlpha *= 0.7; keycap(xd, H - 12, pad.on ? 'LT' : 'SHIFT'); keycap(xb, H - 12, pad.on ? 'RB' : 'E'); ctx.restore();
   }
   // wave progress bar (fills up to the point where the next wave starts)
   if (!boss && wave > 0 && wave < WPS && mode === 'play') {
@@ -8911,7 +8986,7 @@ function drawHUDi(W, H) {
   if (boss) {
     const bwid = Math.min(touch ? 300 : 420, W * (touch ? 0.46 : 0.44)), x = cx - bwid / 2, y = touch ? H - 26 : 34;
     ctx.font = `600 11px ${FONT}`; ctx.fillStyle = `rgb(${TH.boss})`; ctx.textBaseline = 'middle';
-    spaced('BOSS', cx, y - 11, 3.2, 'center');
+    spaced(String(boss.def && boss.def.name || 'Boss').toUpperCase(), cx, y - 11, 3.2, 'center');
     rr(x, y, bwid, 6, 3); ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fill();
     const f = Math.max(0, boss.hp / boss.max);
     if (bossTrail > f + 0.002) { rr(x, y, bwid * bossTrail, 6, 3); ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.fill(); }
@@ -9017,6 +9092,7 @@ function draw() {
   units3DPre();
   for (const d of drones) { if (d.mini) drawMini(d); else { drawDrone(d); droneHp(d); } }
   if (boss) drawBoss(boss);
+  drawBossFall();
   fluid();
   ctx.globalCompositeOperation = 'lighter';
   const ds = Math.max(3, 4 * U);
@@ -9127,7 +9203,7 @@ function drawFps() {
 // tightens and turns hot when something you can hit is right under it.
 function drawReticle() {
   const now = performance.now(), dt = Math.min(0.05, (now - (retT || now)) / 1000); retT = now;
-  const want = !isTouch() && mIn && !!ship && mode === 'play' && !paused && !aimT && finCine() < 0 && !(gmode === 'world' && (owChoosing || (ow && ow.out)));
+  const want = !isTouch() && !pad.on && mIn && !!ship && mode === 'play' && !paused && !aimT && finCine() < 0 && !(gmode === 'world' && (owChoosing || (ow && ow.out)));
   if (want !== retOn) { retOn = want; cv.style.cursor = want ? 'none' : ''; }
   if (!want) return;
   const wx = mx - W / 2 + camX, wy = my - H / 2 + camY;
@@ -9210,10 +9286,11 @@ function oops(e) { // skip the broken frame, tidy up and carry on
 function loop(now) {
   requestAnimationFrame(loop);
   gfxWatch(now - last);
-  const rdt = Math.max(0, Math.min(0.033, (now - last) / 1000)); last = now; rtime += rdt;
+  const el = Math.max(0, Math.min(0.1, (now - last) / 1000)), sn = Math.max(1, Math.ceil(el / 0.034)), rdt = el / sn; last = now; rtime += el; // slow frames are caught up in small steps, so the game never runs in slow motion
+  try { padPoll(el); } catch (e) { oops(e); }
   try {
-    if (mp || lobby) mpPoll(rdt);
-    if (!paused || (gmode === 'world' && mode === 'play')) {
+    if (mp || lobby) mpPoll(el);
+    for (let q = 0; q < sn; q++) if (!paused || (gmode === 'world' && mode === 'play')) {
       let dt = rdt * timeScale;
       if (freeze > 0) { freeze -= rdt; dt = 0; }
       update(dt, rdt);
