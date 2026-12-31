@@ -850,7 +850,7 @@ body.pad,body.pad *{cursor:none!important}
 <script>
 'use strict';
 // Versioning: next version -> next whole number (4.00), sub version -> +0.01 (3.01)
-const VERSION = '4.84';
+const VERSION = '4.85';
 const TAU = Math.PI * 2;
 const cv = document.getElementById('c'); let ctx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
@@ -3081,12 +3081,12 @@ function setVar(o, v) {
 const AMAT = {
   ember: { base: '62,24,14', dark: '18,6,3', lite: '128,58,34', edge: '255,140,60', core: '255,170,80', glow: '255,120,40', cut: 0.09 },
   comet: { base: '92,122,152', dark: '22,34,52', lite: '214,238,255', edge: '205,236,255', core: '240,250,255', cut: 0.08 },
-  crystal: { base: '50,150,96', dark: '6,44,28', lite: '190,255,210', edge: '175,255,205', core: '225,255,236', cut: 0 },
+  crystal: { base: '50,150,96', dark: '6,44,28', lite: '190,255,210', edge: '175,255,205', core: '225,255,236', cut: 0.15 },
   obsidian: { base: '36,14,24', dark: '5,2,4', lite: '118,64,86', edge: '255,80,100', core: '255,100,120', glow: '255,40,70', cut: 0.17 },
   gold: { base: '112,86,50', dark: '36,26,12', lite: '196,166,112', edge: '255,226,130', core: '255,238,170', cut: 0.08 },
-  ice: { base: '150,202,236', dark: '46,92,128', lite: '244,252,255', edge: '236,250,255', core: '255,255,255', cut: 0 },
-  ion: { base: '28,128,170', dark: '5,28,46', lite: '196,250,255', edge: '130,240,255', core: '215,255,255', glow: '120,240,255', cut: 0 },
-  monolith: { base: '64,55,116', dark: '15,12,32', lite: '156,146,214', edge: '205,195,255', core: '225,215,255', glow: '190,170,255', cut: 0 },
+  ice: { base: '150,202,236', dark: '46,92,128', lite: '244,252,255', edge: '236,250,255', core: '255,255,255', cut: 0.16 },
+  ion: { base: '28,128,170', dark: '5,28,46', lite: '196,250,255', edge: '130,240,255', core: '215,255,255', glow: '120,240,255', cut: 0.13 },
+  monolith: { base: '64,55,116', dark: '15,12,32', lite: '156,146,214', edge: '205,195,255', core: '225,215,255', glow: '190,170,255', cut: 0.1 },
   dark: { base: '44,8,52', dark: '4,0,8', lite: '130,44,150', edge: '255,90,225', core: '255,130,235', glow: '255,60,220', cut: 0 },
 };
 function amat(a) {
@@ -3207,6 +3207,8 @@ function jagInsert(P, I0, I1, J) {
   if ((i0 + 1) % n === i1) P.splice(i0 + 1, 0, ...J);
   else if ((i1 + 1) % n === i0) P.splice(i1 + 1, 0, ...J.slice().reverse());
 }
+// the parts of fracture lines that still lie on the outline of a piece
+function onEdge(L, Q) { const out = [], on = p => Q.some(v => Math.abs(v[0] - p[0]) + Math.abs(v[1] - p[1]) < 0.02); for (const l of L) { let run = []; for (const p of l) { if (on(p)) run.push(p); else { if (run.length > 1) out.push(run); run = []; } } if (run.length > 1) out.push(run); } return out; }
 function splitAst(a) {
   const ns = a.size - 1, out = [];
   if (a.v === 'dark') { // dark matter pinches into two droplets
@@ -3220,12 +3222,12 @@ function splitAst(a) {
   bakeInst(a);
   const m = amat(a), P = a.pts, [gcx, gcy, area] = polyCentroid(P);
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const [x, y] of P) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-  const clean = !m.cut, along = (x1 - x0) >= (y1 - y0) * (clean ? 1 : rand(0.8, 1.25));
+  const glass = /^(crystal|ice|ion|monolith)$/.test(a.v || ''), along = (x1 - x0) >= (y1 - y0) * rand(0.8, 1.25);
   let res = null, nx = 0, ny = 0;
   for (let tr = 0; tr < 6 && !res; tr++) {
-    let an = along ? 0 : Math.PI / 2; if (!clean || tr) an += rand(-0.35, 0.35) * (clean && !tr ? 0 : 1);
+    let an = along ? 0 : Math.PI / 2; an += glass ? (Math.random() < 0.5 ? -1 : 1) * rand(0.2, 0.62) : rand(-0.35, 0.35); // brittle things break at a slant
     nx = Math.cos(an); ny = Math.sin(an);
-    const ext = Math.abs(nx) * (x1 - x0) / 2 + Math.abs(ny) * (y1 - y0) / 2, off = (tr > 3 ? 0 : rand(-0.14, 0.14)) * ext;
+    const ext = Math.abs(nx) * (x1 - x0) / 2 + Math.abs(ny) * (y1 - y0) / 2, off = (tr > 3 ? 0 : glass ? (Math.random() < 0.5 ? -1 : 1) * rand(0.1, 0.34) : rand(-0.14, 0.14)) * ext;
     const px = (x0 + x1) / 2 + nx * off, py = (y0 + y1) / 2 + ny * off, r = slicePoly(P, px, py, nx, ny);
     if (r.I.length !== 2 || r.A.length < 3 || r.B.length < 3) continue;
     const ca = polyCentroid(r.A), cb = polyCentroid(r.B);
@@ -3233,15 +3235,20 @@ function splitAst(a) {
     res = r;
   }
   if (!res) return out;
-  // a jagged (or clean, for blocks and crystals) fracture line shared by both halves
+  // a jagged fracture line shared by both halves: rough for rock, sharp steps for anything brittle
   const [I0, I1] = res.I, L = Math.hypot(I1[0] - I0[0], I1[1] - I0[1]), J = [];
-  if (m.cut) { const k = 2 + (Math.random() * 3 | 0); for (let i = 1; i <= k; i++) { const t = i / (k + 1), j = rand(-1, 1) * m.cut * L; J.push([I0[0] + (I1[0] - I0[0]) * t + nx * j, I0[1] + (I1[1] - I0[1]) * t + ny * j]); } }
+  if (glass) { const k = 2 + (Math.random() * 3 | 0), f = Math.random() < 0.5 ? 1 : -1; for (let i = 1; i <= k; i++) { const t = (i + rand(-0.28, 0.28)) / (k + 1), j = (i % 2 ? f : -f) * rand(0.45, 1.1) * m.cut * (ns > 1 ? 0.85 : 0.5) * L; J.push([I0[0] + (I1[0] - I0[0]) * t + nx * j, I0[1] + (I1[1] - I0[1]) * t + ny * j]); } }
+  else if (m.cut) { const k = 2 + (Math.random() * 3 | 0); for (let i = 1; i <= k; i++) { const t = i / (k + 1), j = rand(-1, 1) * m.cut * L; J.push([I0[0] + (I1[0] - I0[0]) * t + nx * j, I0[1] + (I1[1] - I0[1]) * t + ny * j]); } }
   jagInsert(res.A, I0, I1, J); jagInsert(res.B, I0, I1, J);
   const cut = [I0, ...J, I1], cs = Math.cos(a.rot), sn = Math.sin(a.rot), wnx = nx * cs - ny * sn, wny = nx * sn + ny * cs;
-  for (const [Q, sd] of [[res.A, 1], [res.B, -1]]) {
-    const [cx, cy] = polyCentroid(Q), sp = rand(45, 90) * U;
-    const o = { x: a.x + cx * cs - cy * sn, y: a.y + cx * sn + cy * cs, vx: a.vx + wnx * sp * sd + rand(-12, 12) * U, vy: a.vy + wny * sp * sd + rand(-12, 12) * U, size: ns, rot: a.rot, vr: a.vr + sd * rand(0.3, 1.1), v: a.v, tc: a.tc, m: a.m, hit: 0, bw: -1, dead: false, ck: a.ck };
-    o.pts = Q.map(([x, y]) => [x - cx, y - cy]); o.fx = shiftF(a.fx, -cx, -cy); o.cuts = (a.cuts || []).concat([cut]).map(p => p.map(([x, y]) => [x - cx, y - cy]));
+  for (const [Q0, sd] of [[res.A, 1], [res.B, -1]]) {
+    let Q = Q0; const chips = []; if (glass) for (const v of [I0, I1]) { // the thin corners at the ends of the crack snap off
+      if (Math.random() < 0.3) continue; const c = polyCentroid(Q), l = Math.hypot(v[0] - c[0], v[1] - c[1]) || 1, w = Math.atan2(v[1] - c[1], v[0] - c[0]) + rand(-0.5, 0.5), qx = Math.cos(w), qy = Math.sin(w), dd = l * rand(0.62, 0.8), r = slicePoly(Q, c[0] + qx * dd, c[1] + qy * dd, qx, qy); if (r.I.length !== 2 || r.A.length < 3 || r.B.length < 3) continue;
+      const aa = Math.abs(polyCentroid(r.A)[2]), ab = Math.abs(polyCentroid(r.B)[2]), keep = aa > ab ? r.A : r.B; if (Math.min(aa, ab) > (aa + ab) * 0.24 || keep.length < 4) continue; Q = keep; chips.push(r.I.slice());
+    }
+    const [cx, cy] = polyCentroid(Q), sp = (glass ? rand(55, 115) : rand(45, 90)) * U;
+    const o = { x: a.x + cx * cs - cy * sn, y: a.y + cx * sn + cy * cs, vx: a.vx + wnx * sp * sd + rand(-12, 12) * U, vy: a.vy + wny * sp * sd + rand(-12, 12) * U, size: ns, rot: a.rot, vr: a.vr + sd * (glass ? rand(0.6, 2) : rand(0.3, 1.1)), v: a.v, tc: a.tc, m: a.m, hit: 0, bw: -1, dead: false, ck: a.ck };
+    o.pts = Q.map(([x, y]) => [x - cx, y - cy]); o.fx = shiftF(a.fx, -cx, -cy); o.cuts = (glass ? onEdge((a.cuts || []).concat([cut], chips), Q) : (a.cuts || []).concat([cut])).map(p => p.map(([x, y]) => [x - cx, y - cy]));
     o.tx = Object.assign({}, a.tx, { ox: a.tx.ox + cx, oy: a.tx.oy + cy });
     let md = 0, sum = 0; for (const [x, y] of o.pts) { const h = Math.hypot(x, y); md = Math.max(md, h); sum += h; }
     o.R = (md + sum / o.pts.length) / 2;
@@ -3592,7 +3599,7 @@ function drawShards() {
 }
 function breakRock(a) {
   if (a.v === 'dark') return; const m = amat(a), gl = /ice|crystal|ion|obsidian/.test(a.v || ''), last = a.size < 2; a.hit = 0;
-  breakUp(a, a.R * 1.35, a.R * (last ? 0.98 : 0.92), last ? (gl ? 13 : 9) : 14, () => drawAst(a), { col: m.glow || (gl ? '205,236,255' : '255,150,78'), heat: gl ? 0 : m.glow ? 1.1 : 0.55, glass: gl, spd: last ? 95 : 130, life: last ? 1.9 : 1.3, some: last ? 0 : 0.34 });
+  breakUp(a, a.R * 1.35, a.R * (last ? 0.98 : 0.92), last ? (gl ? 13 : 9) : 14, () => drawAst(a), { col: m.glow || (gl ? '205,236,255' : '255,150,78'), heat: gl ? 0 : m.glow ? 1.1 : 0.55, glass: gl, spd: last ? 95 : 130, life: last ? 1.9 : 1.3, some: last ? 0 : gl ? 0.62 : 0.34 });
 }
 function breakDrone(d, K) { const R = UNIT[d.kind] && on3D() ? UNIT[d.kind].h * (d.kind === 'lumen' || d.kind === 'umbra' ? d.R / 13 : U) * (d.mini ? 1.9 : 1) : d.R * 2.4, st = d.st; d.hit = 0; d.st = ''; breakUp(d, R, Math.min(R, d.R * 1.55), d.mini ? 15 : 8, x => drawDrone(d, x), { col: K.c, heat: 0.8, spd: d.mini ? 170 : 150, life: d.mini ? 2.4 : 1.7 }); d.st = st; }
 function breakShip(x, y, sk, ang) { const o = { x, y, vx: 0, vy: 0 }; breakUp(o, 46 * U, 19 * U, 11, c => drawShipModel(c, sk, x, y, ang, U, time), { col: '255,170,90', heat: 0.9, spd: 135, life: 2.2 }); }
