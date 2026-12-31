@@ -850,7 +850,7 @@ body.pad,body.pad *{cursor:none!important}
 <script>
 'use strict';
 // Versioning: next version -> next whole number (4.00), sub version -> +0.01 (3.01)
-const VERSION = '4.89';
+const VERSION = '4.90';
 const TAU = Math.PI * 2;
 const cv = document.getElementById('c'); let ctx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
@@ -2383,11 +2383,18 @@ function skinAffordable() { return SKINS.some(x => x.rar !== 'mythic' && !(save.
 
 // ================= ORBS =================
 const ORBS = {
-  void: { name: 'Void Orb', cost: 400, col: '160,120,255', col2: '90,200,255', odds: { common: 52.9, rare: 29.6, epic: 14.8, legendary: 2.2, mythic: 0.5 } },
-  stellar: { name: 'Stellar Orb', cost: 1200, col: '255,200,110', col2: '255,110,180', odds: { rare: 54, epic: 38.4, legendary: 5.3, mythic: 2.3 } },
-  quasar: { name: 'Quasar Orb', cost: 3000, col: '70,240,200', col2: '210,255,120', odds: { epic: 85, legendary: 10.7, mythic: 4.3 } },
-  holy: { name: 'Holy Orb', cost: 0, ev: true, col: '255,214,120', col2: '255,250,235', odds: { mythic: 100 } },
+  void: { name: 'Void Orb', cost: 400, col: '160,120,255', col2: '90,200,255', from: 'common' },
+  stellar: { name: 'Stellar Orb', cost: 1200, col: '255,200,110', col2: '255,110,180', from: 'rare' },
+  quasar: { name: 'Quasar Orb', cost: 3000, col: '70,240,200', col2: '210,255,120', from: 'epic' },
+  holy: { name: 'Holy Orb', cost: 0, ev: true, col: '255,214,120', col2: '255,250,235', from: 'mythic' },
 };
+// an orb starts at its lowest rarity, and each of the five cracks has the same chance to raise it by exactly one
+const ORB_UP = 0.15, ORB_HITS = 5;
+for (const k in ORBS) { // the odds shown in the garage follow from that rule
+  const o = ORBS[k], ts = RORDER.slice(RORDER.indexOf(o.from)); let p = ts.map((_, i) => i ? 0 : 1);
+  for (let h = 0; h < ORB_HITS; h++) p = p.map((v, i) => v * (i < ts.length - 1 ? 1 - ORB_UP : 1) + (i ? p[i - 1] * ORB_UP : 0));
+  o.odds = {}; ts.forEach((r, i) => { o.odds[r] = +(p[i] * 100).toFixed(1); });
+}
 // the Holy Orb only comes out of black hole events: rainbow rays behind it and a halo above it
 function holyRays(c, x, y, r, t) {
   c.save(); c.globalCompositeOperation = 'lighter';
@@ -2411,14 +2418,15 @@ function drawOrbK(c, x, y, r, k, t, power = 0) {
 }
 const orbCount = () => (save.orbs ? (save.orbs.void || 0) + (save.orbs.stellar || 0) + (save.orbs.quasar || 0) + (save.orbs.holy || 0) : 0);
 function rollOrb(kind) {
-  const od = ORBS[kind].odds; let r = Math.random() * 100, rar = 'common';
-  for (const k of RORDER) if (od[k]) { r -= od[k]; if (r <= 0) { rar = k; break; } }
+  const ts = RORDER.slice(RORDER.indexOf(ORBS[kind].from)), ups = []; let tr = 0;
+  for (let i = 0; i < ORB_HITS; i++) { const up = tr < ts.length - 1 && Math.random() < ORB_UP; if (up) tr++; ups.push(up); }
+  const rar = ts[tr];
   const pool = SKINS.filter(x => x.rar === rar).map(x => ({ type: 'ship', it: x })).concat(BSKINS.filter(x => x.rar === rar).map(x => ({ type: 'bullet', it: x })));
   const pick = pool[Math.random() * pool.length | 0];
   const list = pick.type === 'ship' ? (save.skins = save.skins || ['scrap']) : (save.bskins = save.bskins || ['pellet']);
   const dupe = list.includes(pick.it.id);
   if (dupe) save.dust += RAR[rar].dup; else list.push(pick.it.id);
-  return { type: pick.type, it: pick.it, rar, dupe };
+  return { type: pick.type, it: pick.it, rar, dupe, ups };
 }
 function drawOrb(c, x, y, r, col, col2, t, power = 0) {
   const g = c.createRadialGradient(x, y, 0, x, y, r * 1.9);
@@ -4663,8 +4671,8 @@ function devRun(line) {
   err('Unknown command: /' + cmd + ' - type /help');
 }
 // ================= ORB OPENING =================
-// Tap the orb five times to crack it. Any crack can push the rarity up a tier (the ladder under the orb shows it climb),
-// then the shell bursts and the skin is revealed on a card. The result is rolled and saved before the show starts.
+// Tap the orb five times: every tap has a 15% chance to raise the rarity by one. The sixth tap opens it and the skin is
+// revealed on a card. The taps are rolled and saved up front, so closing the game halfway never loses the skin.
 let crate = null, crAnim = false;
 const easeOutBack = f => { const k = 1.70158; return 1 + (k + 1) * Math.pow(f - 1, 3) + k * Math.pow(f - 1, 2); };
 const mixC = (a, b, f) => { const A = a.split(',').map(Number), B = b.split(',').map(Number); return A.map((v, i) => Math.round(v + (B[i] - v) * f)).join(','); };
@@ -4674,21 +4682,19 @@ function openOrb(k) {
   if (!(save.orbs[k] > 0)) return;
   save.orbs[k]--;
   const res = rollOrb(k); persist();
-  const tiers = RORDER.filter(r => ORBS[k].odds[r]), fin = Math.max(0, tiers.indexOf(res.rar)), slots = [0, 0, 0, 0, 0, 0];
-  // which crack raises the rarity: later cracks are likelier, and sometimes it happens right before the burst
-  for (let i = 0; i < fin; i++) { const r = Math.random(); slots[r < 0.1 ? 0 : r < 0.22 ? 1 : r < 0.38 ? 2 : r < 0.58 ? 3 : r < 0.8 ? 4 : 5]++; }
+  const tiers = RORDER.slice(RORDER.indexOf(ORBS[k].from)), fin = tiers.indexOf(res.rar);
   const cracks = [];
   for (let i = 0; i < 10; i++) {
     let an = i / 10 * TAU + rand(-0.25, 0.25), r = rand(0.04, 0.2); const pts = [[Math.cos(an) * r, Math.sin(an) * r]];
     while (r < 1) { r = Math.min(1.02, r + rand(0.13, 0.22)); an += rand(-0.42, 0.42); pts.push([Math.cos(an) * r, Math.sin(an) * r]); }
     cracks.push({ pts, at: (i % 5) / 5 });
   }
-  crate = { k, res, tiers, fin, slots, cracks, tier: 0, col: RAR[tiers[0]].c, cFrom: '', cTo: '', cF: 1, hits: 0, phase: 'drop', t: 0, q: [], late: 0, lateN: 0, dur: 0, parts: [], shards: [], rings: [], pop: null, punch: 0, shake: 0, flash: 0, fcol: '255,255,255', crack: 0, crackT: 0, shown: false, shots: [], fcd: 0, cx: 0, cy: 0, R: 60 };
+  crate = { k, res, tiers, fin, cracks, tier: 0, col: RAR[tiers[0]].c, cFrom: '', cTo: '', cF: 1, hits: 0, phase: 'drop', t: 0, dur: 0, parts: [], shards: [], rings: [], pop: null, punch: 0, shake: 0, flash: 0, fcol: '255,255,255', crack: 0, crackT: 0, shown: false, shots: [], fcd: 0, cx: 0, cy: 0, R: 60 };
   hideAll(); show('crate');
   const o = ORBS[k];
   $('crate').style.setProperty('--oc', o.col);
   $('crK').textContent = o.name.toUpperCase();
-  $('crSub').textContent = 'Crack it five times. Every crack can raise the rarity.';
+  $('crSub').textContent = tiers.length > 1 ? `Every tap has a ${ORB_UP * 100}% chance to raise the rarity.` : 'Always ' + RAR[tiers[0]].n + '.';
   $('crLad').innerHTML = tiers.map((r, i) => `<span class="crp${i ? '' : ' on cur'}" style="--c:${RAR[r].c}"><i></i>${RAR[r].n}</span>`).join('');
   crTapsUI(); $('crHintT').textContent = isTouch() ? 'Tap the orb' : 'Click or press Space';
   $('crInfo').classList.remove('rev'); $('crCard').classList.add('hidden'); $('crBtns').classList.add('off');
@@ -4712,7 +4718,7 @@ function crSpark(n, col, s0, s1, life, from) {
 function crInput(kind) {
   const cr = crate; if (!cr) return;
   audio();
-  if (cr.phase === 'drop') { cr.t = Math.max(cr.t, 0.74); return; }
+  if (cr.phase === 'drop') { cr.t = Math.max(cr.t, 0.74); if (kind !== 'back') cr.early = Math.min(ORB_HITS, (cr.early || 0) + 1); return; }
   if (cr.phase === 'idle') { if (kind === 'back') crBurst(); else crHit(); return; }
   if (cr.phase === 'charge') { crBurst(); return; }
   if (!cr.shown) { crShow(); return; }
@@ -4720,15 +4726,14 @@ function crInput(kind) {
   else if (kind === 'go') (!$('crAgain').classList.contains('hidden') ? $('crAgain') : $('crBack')).click();
 }
 function crHit() {
-  const cr = crate; if (cr.q.length || cr.hits >= 5) return;
+  const cr = crate; if (cr.hits >= ORB_HITS) { crCharge(); return; } // all five taps are used: this one opens it
   cr.hits++; cr.punch = 1; cr.shake = Math.max(cr.shake, 0.4); cr.crackT = cr.hits / 5;
   tone(240 + cr.hits * 90, 0.16, 'triangle', 0.09, 480 + cr.hits * 150); noise(0.12, 0.07, 6500, 1400); buzz(14);
   crSpark(18 + cr.hits * 6, cr.col, 160, 460, 0.6, 0.95);
   cr.rings.push({ x: cr.cx, y: cr.cy, r: 1, v: 2.6, life: 0.45, max: 0.45, col: cr.col, w: 3 });
-  for (let i = 0; i < cr.slots[cr.hits - 1]; i++) cr.q.push(i ? 0.5 : 0.24);
   crTapsUI(); $('crSub').textContent = '';
-  $('crHintT').textContent = ['', 'Again', 'Keep going', 'Two more', 'One more'][cr.hits] || '';
-  if (cr.hits >= 5 && !cr.q.length) crCharge();
+  $('crHintT').textContent = ['', '4 taps left', '3 taps left', '2 taps left', '1 tap left', isTouch() ? 'Tap to open' : 'Click to open'][cr.hits];
+  if (cr.res.ups[cr.hits - 1]) crUpgrade();
 }
 function crUpgrade() {
   const cr = crate; if (cr.tier >= cr.fin) return;
@@ -4743,12 +4748,12 @@ function crUpgrade() {
   crLadUI(true);
 }
 function crCharge() {
-  const cr = crate; cr.phase = 'charge'; cr.t = 0; cr.lateN = cr.slots[5]; cr.late = 0; cr.dur = 0.8 + cr.lateN * 0.55;
+  const cr = crate; cr.phase = 'charge'; cr.t = 0; cr.dur = 0.6;
   tone(110, cr.dur, 'sawtooth', 0.05, 950); $('crHintT').textContent = '';
 }
 function crBurst() {
   const cr = crate; if (cr.phase === 'reveal') return;
-  cr.q.length = 0; cr.tier = cr.fin; cr.col = RAR[cr.res.rar].c; cr.cF = 1; crLadUI(false);
+  cr.tier = cr.fin; cr.col = RAR[cr.res.rar].c; cr.cF = 1; crLadUI(false);
   cr.hits = 5; crTapsUI(); cr.crack = cr.crackT = 1;
   cr.phase = 'reveal'; cr.t = 0; cr.flash = 1; cr.fcol = '255,255,255'; cr.shake = 0.7; cr.pop = null;
   const col = cr.col, myth = cr.res.rar === 'mythic', leg = cr.res.rar === 'legendary';
@@ -4863,15 +4868,13 @@ function crateFrame(dt) {
   if (cr.cF < 1) { cr.cF = Math.min(1, cr.cF + dt * 4); cr.col = mixC(cr.cFrom, cr.cTo, cr.cF); }
   cr.punch = Math.max(0, cr.punch - dt * 3.5); cr.shake = Math.max(0, cr.shake - dt * 1.8); cr.flash = Math.max(0, cr.flash - dt * (cr.phase === 'reveal' ? 1.6 : 2.4));
   cr.crack += (cr.crackT - cr.crack) * Math.min(1, dt * 9);
-  if (cr.q.length) { cr.q[0] -= dt; if (cr.q[0] <= 0) { cr.q.shift(); crUpgrade(); if (!cr.q.length && cr.hits >= 5 && cr.phase === 'idle') crCharge(); } }
   let cy = cy0 + Math.sin(t * 2.2) * R * 0.05, power = 0;
   if (cr.phase === 'drop') {
     const f = Math.min(1, cr.t / 0.75); cy = cy0 - (1 - easeOutBack(f)) * (cy0 + R * 2.5);
-    if (f >= 1) { cr.phase = 'idle'; cr.t = 0; cr.shake = 0.3; cr.cx = cx; cr.cy = cy0; cr.rings.push({ x: cx, y: cy0 + R * 1.05, r: 0.5, v: 3, life: 0.55, max: 0.55, col: cr.col, w: 2, flat: 1 }); crSpark(16, cr.col, 80, 220, 0.5, 0.9); tone(90, 0.3, 'sine', 0.18, 45); noise(0.18, 0.08, 1400, 200); }
+    if (f >= 1) { cr.phase = 'idle'; cr.t = 0; cr.shake = 0.3; cr.cx = cx; cr.cy = cy0; cr.rings.push({ x: cx, y: cy0 + R * 1.05, r: 0.5, v: 3, life: 0.55, max: 0.55, col: cr.col, w: 2, flat: 1 }); crSpark(16, cr.col, 80, 220, 0.5, 0.9); tone(90, 0.3, 'sine', 0.18, 45); noise(0.18, 0.08, 1400, 200); for (let i = cr.early || 0; i > 0; i--) crHit(); }
   } else if (cr.phase === 'charge') {
     const f = Math.min(1, cr.t / cr.dur); power = f; cr.shake = Math.max(cr.shake, 0.15 + f * 0.6);
     if (Math.random() < 0.7) { const an = rand(0, TAU), r0 = R * rand(2.2, 3); cr.parts.push({ x: cx + Math.cos(an) * r0, y: cy0 + Math.sin(an) * r0, vx: -Math.cos(an) * r0 * 2.4, vy: -Math.sin(an) * r0 * 2.4, life: 0.38, max: 0.38, col: Math.random() < 0.5 ? '255,255,255' : cr.col, w: 1.6 }); }
-    if (cr.late < cr.lateN && cr.t > 0.5 + cr.late * 0.55) { cr.late++; crUpgrade(); }
     if (cr.t >= cr.dur) crBurst();
   }
   const sh = cr.shake * cr.shake * R * 0.14, ox = rand(-sh, sh), oy = rand(-sh, sh);
