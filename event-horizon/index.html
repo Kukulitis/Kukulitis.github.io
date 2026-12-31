@@ -850,7 +850,7 @@ body.pad,body.pad *{cursor:none!important}
 <script>
 'use strict';
 // Versioning: next version -> next whole number (4.00), sub version -> +0.01 (3.01)
-const VERSION = '4.86';
+const VERSION = '4.87';
 const TAU = Math.PI * 2;
 const cv = document.getElementById('c'); let ctx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
@@ -3474,7 +3474,7 @@ function camApply() { // changing the view works in the middle of a run too
 }
 function startSector() {
   bhMass = TH.mods.mass || 1; GMv = 4.3e6 * U * U * U * bhMass; rh = 26 * U * Math.pow(bhMass, 0.7);
-  shards.length = 0; asts = []; drones = []; boss = null; bullets = []; ebullets = []; pickups = []; queue = []; missiles = []; dust = []; bw = null;
+  shards.length = 0; noodles.length = 0; asts = []; drones = []; boss = null; bullets = []; ebullets = []; pickups = []; queue = []; missiles = []; dust = []; bw = null;
   wave = 0; secScore = 0; secDust = 0; secOrbs = 0; clearing = false; chain = 0; chainT = 0;
   surge = 0; surgeWarn = 0; surgeK = 1; surgeT = 22 * (TH.mods.surge || 1);
   ship = mkShip(); ship.inv = 2.5; missileCD = 2; shieldReT = 0;
@@ -3629,9 +3629,58 @@ function breakUp(o, R, body, n, draw, q) {
   let kx = 0, ky = 0; if (hitV && rtime - hitV[2] < 0.05) { kx = hitV[0] * 0.13; ky = hitV[1] * 0.13; }
   for (const c of cells) { if (q.some && Math.random() > q.some) continue; const l = Math.hypot(c.cx, c.cy) || 1, s = q.spd * rand(0.45, 1.25) * U, a = rand(-0.35, 0.35), ux = c.cx / l, uy = c.cy / l, z = Math.min(1, 10 * U / c.r); shards.push({ x: o.x + c.cx, y: o.y + c.cy, ox: c.cx, oy: c.cy, path: c.path, r: c.r, pat, vx: (o.vx || 0) * 0.7 + (ux * Math.cos(a) - uy * Math.sin(a)) * s + kx * rand(0.5, 1.2), vy: (o.vy || 0) * 0.7 + (uy * Math.cos(a) + ux * Math.sin(a)) * s + ky * rand(0.5, 1.2), rot: 0, vr: rand(-1, 1) * (1.4 + 2.2 * z), ax: rand(0, TAU), fl: 0, vf: rand(1.2, 4.2) * (0.5 + z) * (Math.random() < 0.5 ? -1 : 1), life: q.life * rand(0.65, 1.2), max: q.life, col: q.col, heat: q.heat, hold: q.hold || 0, h0: q.hold || 0, glass: q.glass, em: 0 }); }
 }
+// ================= SPAGHETTIFICATION (V4.87) =================
+// close to a black hole the near side is pulled harder than the far side: things stretch toward it, and what falls in
+// is drawn out into a glowing strand that winds round the horizon and fades there
+let noodles = [], ndI = 0, tdF = -1; const ndP = [], tdH = [];
+function holeOf() { return gmode === 'world' ? gHole : { x: CX, y: CY, story: 1 }; }
+function tideOn(o) { // stretches whatever is drawn next; true when ctx has to be restored afterwards
+  if (tdF !== rtime) { tdF = rtime; tdH.length = 0; if (gmode !== 'world') tdH.push({ x: CX, y: CY, rh }); else for (const h of owHoles) if (!h.white && !(h.big && ow.wb) && onScr(h.x, h.y, h.rh * 5)) tdH.push(h); }
+  for (let i = 0; i < tdH.length; i++) { const h = tdH[i], dx = o.x - h.x, dy = o.y - h.y, r = Math.hypot(dx, dy); if (r > h.rh * 3.4 || r < 1) continue; const s = tideAt(r / h.rh), a = Math.atan2(dy, dx); if (s < 0.01) return false; ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(a); ctx.scale(1 + s, 1 / (1 + 0.6 * s)); ctx.rotate(-a); ctx.translate(-o.x, -o.y); return true; }
+  return false;
+}
+const tideAt = q => { const x = clamp((3.4 - q) / 2.4, 0, 1); return 1.3 * x * x; };
+// B: size of the solid part, draw: paints it (left out for small things, which are just a thread of light), T: seconds
+function noodle(o, B, col, T, draw, own) {
+  const h = holeOf(); if (!h || !onScr(h.x, h.y, 500 * U)) return; if (noodles.length > 46) { if (!draw) return; noodles.shift(); }
+  const dx = o.x - h.x, dy = o.y - h.y, r = Math.hypot(dx, dy) || 1, a = Math.atan2(dy, dx), L = dx * (o.vy || 0) - dy * (o.vx || 0), s = tideAt(r / (h.rh || rh)); let c = null;
+  if (draw) {
+    const j = ndI = (ndI + 1) % 10, n = clamp(Math.ceil(B * 2.4 * DPR), 24, 320), k = n / (2 * B), keep = ctx; c = ndP[j] || (ndP[j] = document.createElement('canvas')); for (const q of noodles) if (q.c === c) q.c = null;
+    c.width = c.height = n; const X = c.getContext('2d'); X.translate(n / 2, n / 2); X.scale(k, k); X.rotate(-a); X.translate(-o.x, -o.y); if (o._u3) o._u3.f = rtime; ctx = X; try { draw(X); } catch (e) { c = null; } finally { ctx = keep; }
+  }
+  noodles.push({ h, c, B, r, a, s, col, dir: L < -r * 6 * U ? -1 : 1, t: 0, T, w: draw ? 1 : 0, own, sw: draw ? 2.3 : 1.5 });
+}
+function tickNoodles(dt) { for (let i = noodles.length - 1; i >= 0; i--) { const n = noodles[i]; n.t += dt; if (n.t >= n.T) { if (n.w && gmode !== 'world') bhPulse = Math.max(bhPulse, 0.7); noodles[i] = noodles[noodles.length - 1]; noodles.pop(); } } }
+const ndX = new Float32Array(32), ndY = new Float32Array(32), ndA = new Float32Array(32), ndQ = new Float32Array(32), ndW = new Float32Array(32);
+function drawNoodles() {
+  if (!noodles.length) return; const G = ctx.globalCompositeOperation, low = lvl('prt') < 2; ctx.save(); ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
+  for (const n of noodles) {
+    const h = n.h, R = h.story ? rh : h.rh; if (!onScr(h.x, h.y, R * 4 + n.B * 3)) continue; const p = n.t / n.T, N = n.w ? (low ? 14 : 28) : 9, len = n.B * 2 * (1 + n.s), e0 = 1 + 0.6 * n.s;
+    const W0 = 2 * n.B / (n.own ? 1 : e0), thin = (n.w ? 2.8 : 1.4) * U, end = 1 - clamp((p - 0.76) / 0.24, 0, 1);
+    for (let i = 0; i <= N; i++) { // u 0: the end nearest the hole goes first, 1: the far end trails behind
+      const u = i / N, g = Math.max(0, p * 2 - u), q = g > 1 ? 1 : g, f = q * q * (3 - 2 * q), r0 = Math.max(R * 0.8, n.r + (u - 0.5) * len), r1 = R * 1.05, r = r0 + (r1 - r0) * f + R * (n.own ? 3.2 : n.w ? 2 : 0.9) * u * Math.sin(Math.PI * Math.pow(p, 0.8)) * (1 - f * 0.55), an = n.a + n.dir * n.sw * (g < 1 ? g * g : 2 * g - 1);
+      ndX[i] = h.x + Math.cos(an) * r; ndY[i] = h.y + Math.sin(an) * r; ndA[i] = r < R ? 0 : 1; ndQ[i] = q; ndW[i] = Math.max(thin, W0 * Math.pow(1 - q, 1.7));
+    }
+    if (n.c && p < 0.99) {
+      const S = n.c.width, sw = S / N; ctx.globalCompositeOperation = 'source-over'; ctx.save(); ctx.beginPath(); ctx.rect(h.x - 2000 * U, h.y - 2000 * U, 4000 * U, 4000 * U); ctx.arc(h.x, h.y, R, 0, TAU, true); ctx.clip(); // nothing shows inside the horizon
+      for (let i = 0; i < N; i++) { const dx = ndX[i + 1] - ndX[i], dy = ndY[i + 1] - ndY[i], l = Math.hypot(dx, dy), al = end * clamp((1 - ndQ[i]) * 5, 0, 1); if (l < 0.05 || al < 0.02) continue; const w = (ndW[i] + ndW[i + 1]) / 2; ctx.save(); ctx.globalAlpha = al; ctx.translate(ndX[i], ndY[i]); ctx.rotate(Math.atan2(dy, dx)); ctx.drawImage(n.c, i * sw, 0, sw, S, -0.4, -w / 2, l + 0.9, w); ctx.restore(); }
+      ctx.restore();
+    }
+    if (n.w) { ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = '#0a0604'; for (let i = 0; i < N; i++) { const u = (i + 0.5) / N, a = end * Math.min(ndA[i], ndA[i + 1]) * Math.min(1, u * 5) * Math.min(1, (1 - u) * 4) * ndQ[i]; if (a < 0.02) continue; ctx.globalAlpha = a * 0.6; ctx.lineWidth = Math.min(ndW[i], 6 * U) + 2.4 * U; ctx.beginPath(); ctx.moveTo(ndX[i], ndY[i]); ctx.lineTo(ndX[i + 1], ndY[i + 1]); ctx.stroke(); } } // a dark edge keeps it readable against the glare
+    ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = `rgb(${n.col})`; // friction makes the strand glow, brighter the thinner it gets
+    for (let i = 0; i < N; i++) {
+      const u = (i + 0.5) / N, a = end * Math.min(ndA[i], ndA[i + 1]) * Math.min(1, u * 5) * Math.min(1, (1 - u) * 4) * (n.w ? Math.max(n.own ? 0.4 * Math.min(1, p * 6) : 0, Math.pow(ndQ[i], 1.3)) : Math.min(1, p * 5)); if (a < 0.02) continue; const lw = Math.min(ndW[i], 5 * U) * (n.w ? 0.8 : 1);
+      ctx.beginPath(); ctx.moveTo(ndX[i], ndY[i]); ctx.lineTo(ndX[i + 1], ndY[i + 1]); if (n.w) { ctx.globalAlpha = a * 0.16; ctx.lineWidth = lw * 3; ctx.stroke(); } ctx.globalAlpha = a * 0.8; ctx.lineWidth = lw; ctx.stroke();
+    }
+  }
+  ctx.restore(); ctx.globalCompositeOperation = G; ctx.globalAlpha = 1;
+}
+const ndCol = () => (gmode === 'world' && gHole ? holeTheme(gHole) : TH).glow[0];
+function noodleAst(a) { a.hit = 0; noodle(a, a.R * 1.12, ndCol(), 1.3 + 0.15 * a.size, () => drawAst(a)); }
+function noodleDrone(d) { const st = d.st; d.hit = 0; d.st = ''; noodle(d, d.R * (d.mini ? 1.9 : 1.6), (DK[d.kind] || DK.drone).c, 1.4, x => { if (d.mini) drawMini(d); else drawDrone(d, x); }); d.st = st; }
 function tickShards(dt) {
   for (let i = shards.length - 1; i >= 0; i--) { const s = shards[i]; if (!s) continue; if (s.hold > 0) { s.hold -= dt; continue; } // still hanging together, cracks spreading
-    s.life -= dt; let dead = s.life <= 0; if (!dead) { const r = gravity(s, 0.75, dt); if (r < rh) dead = true; } if (dead) { shards[i] = shards[shards.length - 1]; shards.pop(); continue; }
+    s.life -= dt; let dead = s.life <= 0; if (!dead) { const r = gravity(s, 0.75, dt); if (r < rh) { dead = true; noodle(s, Math.min(s.r, 9 * U), s.col, 0.7); } } if (dead) { shards[i] = shards[shards.length - 1]; shards.pop(); continue; }
     const d = Math.pow(0.994, dt * 60); s.vx *= d; s.vy *= d; s.x += s.vx * dt; s.y += s.vy * dt; s.rot += s.vr * dt; s.fl += s.vf * dt; s.heat = Math.max(0, s.heat - dt * 0.85);
     if (s.heat > 0.35 && !s.glass && (s.em -= dt) <= 0) { s.em = 0.07; part(s.x, s.y, s.vx * 0.4 + rand(-14, 14) * U, s.vy * 0.4 + rand(-14, 14) * U, rand(0.25, 0.6), s.col, 1.5 * Math.max(1, U), 0.2, 0.96); } }
 }
@@ -3693,7 +3742,7 @@ function swallow(o, amt) {
     part(o.x + rand(-8, 8) * U, o.y + rand(-8, 8) * U, Math.cos(a) * rand(60, 160) * U, Math.sin(a) * rand(60, 160) * U, 1.5, (gmode === 'world' && gHole ? holeTheme(gHole) : TH).glow[0], 2.2 * Math.max(1, U), 1, 1);
   }
   if (gmode === 'world') { if (gHole) ring(gHole.x, gHole.y, gHole.rh / U * 3, holeTheme(gHole).glow[1], 0.6, 2); } else ring(CX, CY, rh / U * 3, TH.glow[1], 0.6, 2);
-  bhPulse = 1;
+  bhPulse = Math.max(bhPulse, 0.2);
   sfx.feed();
   holeSpit(o);
 }
@@ -3724,7 +3773,7 @@ function hurt() {
   }
   killShip();
 }
-function killShip() {
+function killShip(fell) {
   if (!ship) return;
   if (gmode === 'world' && ow && ow.safe > 0) return;
   if (tut) lives++;
@@ -3736,11 +3785,12 @@ function killShip() {
     ow.ab = {}; ow.timers = {}; for (const k in ow.bs) ow.bs[k] = Math.floor(ow.bs[k] / 2); owApply();
     if (hadA || hadB) queue.push({ t: pk ? 2.4 : 0.6, f: () => announce(hadA ? 'Abilities lost' : 'Upgrades halved', { sub: hadA ? 'Basic upgrades were halved too' : 'Grab basic orbs to build them back up', col: '200,150,255', dur: 2.4 }) });
   }
-  breakShip(ship.x, ship.y, SK(), ship.ang); shipBoom(ship.x, ship.y, SK(), true);
-  sfx.hurt(); buzz(180); shake = 22; flash = 0.6; flashCol = '255,80,80';
+  if (fell) { const s_ = ship, sk = SK(); noodle(s_, 21 * U, rgbOf(sk.trail || '120,240,255', 0, time), 2.3, c => drawShipModel(c, sk, s_.x, s_.y, s_.ang, U, time), true); bhPulse = 0.2; tone(520, 1.7, 'sine', 0.12, 38); noise(1.5, 0.14, 1400, 60); ripple(s_.x, s_.y, 260 * U, 9 * U, 1.2); }
+  else { breakShip(ship.x, ship.y, SK(), ship.ang); shipBoom(ship.x, ship.y, SK(), true); }
+  sfx.hurt(); buzz(180); shake = fell ? 9 : 22; flash = fell ? 0.2 : 0.6; flashCol = '255,80,80';
   if (gmode !== 'world') { slowmo(0.25, 1.2); freeze = 0.08; } // no slow-mo in multiplayer: your world keeps pace with everyone else
   ship = null; lives--; pw = freshPw(); chain = 0; chainT = 0; shieldReT = 0; beamSound(false);
-  if (lives > 0) { deadTimer = 2.2; announce('Ship lost', { sub: lives === 1 ? 'Last ship' : lives + ' ships left', col: '255,110,110', dur: 2, now: true }); }
+  if (lives > 0) { deadTimer = 2.2; announce(fell ? 'Spaghettified' : 'Ship lost', { sub: lives === 1 ? 'Last ship' : lives + ' ships left', col: '255,110,110', dur: 2, now: true }); }
   else overTimer = 2.2;
 }
 // a proper ship explosion: white core, hull shards in the skin's colour, embers and staggered shockwaves
@@ -5707,7 +5757,7 @@ function startWorld(seed, sx, sy) {
   owApply(); lives = 3; bombs = S.bombs; pw = freshPw(); mult = 1; lastMultInt = 1; bestFlag = false; newBestT = 0; runBest = save.best;
   follow = true;
   hideAll(); document.body.classList.add('playing');
-  shards.length = 0; asts = []; drones = []; boss = null; bullets = []; ebullets = []; pickups = []; queue = []; missiles = []; dust = []; bw = null; rbul = [];
+  shards.length = 0; noodles.length = 0; asts = []; drones = []; boss = null; bullets = []; ebullets = []; pickups = []; queue = []; missiles = []; dust = []; bw = null; rbul = [];
   wave = 0; clearing = false; waveTimer = 1e9; surge = 0; surgeWarn = 0; surgeK = 1;
   sector = 1; TH = SECTORS[0]; buildNebula(); buildStars();
   ship = mkShip(); if (sx != null) { ship.x = sx * U; ship.y = sy * U; } else { ow.dx = ow.R; ow.dy = 0; const [x0, y0] = owSpawnPos(); ship.x = x0; ship.y = y0; } ship.vx = 0; ship.vy = 0; ship.inv = 2.5;
@@ -7433,7 +7483,7 @@ function tickMissiles(dt, TG) {
     m.vx = Math.cos(na) * sp; m.vy = Math.sin(na) * sp;
     m.x += m.vx * dt; m.y += m.vy * dt; m.life -= dt;
     if (Math.random() < 0.3) part(m.x, m.y, -m.vx * 0.2 + rand(-30, 30) * U, -m.vy * 0.2 + rand(-30, 30) * U, 0.4, '255,170,90', 1.3 * Math.max(1, U), 0.1, 0.94);
-    if (r < rh || outOfWorld(m, 80)) { missiles.splice(i, 1); continue; }
+    if (r < rh) noodle(m, 9 * U, '255,190,120', 0.8); if (r < rh || outOfWorld(m, 80)) { missiles.splice(i, 1); continue; }
     let hitT = null;
     for (const o of TG) { if (o.dead) continue; if (dist2(o, m) < (o.R + 5 * U) ** 2) { hitT = o; break; } }
     if (hitT || m.life <= 0) { explodeMissile(m, hitT); missiles.splice(i, 1); }
@@ -7459,7 +7509,7 @@ function tickBullets(dt, TG) {
       const L = BPX[bst], pc = bst === 'rainbow' ? rainbow(rand(0, 360)) : bst === 'aorb' || dyn(BS().col) ? rgbOf(BS().col, rand(0, 200)) : L[Math.random() * L.length | 0];
       part(b.x, b.y, rand(-30, 30) * U - b.vx * 0.05, rand(-30, 30) * U - b.vy * 0.05, rand(0.2, bst === 'cloud' ? 0.8 : 0.45), pc, (bst === 'cloud' ? rand(5, 8) : 1.8) * Math.max(1, U), 0.1, 0.93);
     }
-    if (r < rh) { bullets.splice(i, 1); burst(b.x, b.y, 3, (gmode === 'world' && gHole ? holeTheme(gHole) : TH).glow[0], 40, 0.3, 2); continue; }
+    if (r < rh) { bullets.splice(i, 1); noodle(b, 9 * U, ndCol(), 0.6); continue; }
     if (b.life <= 0 || outOfWorld(b, 40)) { bullets.splice(i, 1); continue; }
     for (const o of TG) {
       if (o.dead || (b.hits && b.hits.includes(o))) continue;
@@ -7484,7 +7534,7 @@ function tickFoeShots(edt) {
     const b = ebullets[i]; if (!b) continue;
     const r = gravity(b, b.k, edt);
     b.x += b.vx * edt; b.y += b.vy * edt; b.life -= edt;
-    if (r < rh || b.life <= 0 || outOfWorld(b, 60)) { ebullets.splice(i, 1); continue; }
+    if (r < rh) noodle(b, 8 * U, b.fc.slice(4, -1), 0.7); if (r < rh || b.life <= 0 || outOfWorld(b, 60)) { ebullets.splice(i, 1); continue; }
     if (ship && pw.defl > 0) { const dd = Math.hypot(b.x - ship.x, b.y - ship.y); if (dd < 44 * U + b.R && dd > 20 * U) { const ba = Math.atan2(b.y - ship.y, b.x - ship.x); for (let k = 0; k < 3; k++) { let da = ba - (defA + k * TAU / 3); da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) < 0.65) { burst(b.x, b.y, 6, PICK.defl.c, 120, 0.3, 1.8); ebullets.splice(i, 1); b.gone = true; break; } } if (b.gone) continue; } }
     if (ship && ship.inv <= 0 && dist2(b, ship) < (8 * U + b.R) ** 2) { ebullets.splice(i, 1); hurt(); continue; }
     if (ship && !b.gz && ship.inv <= 0) { const q = Math.sqrt(dist2(b, ship)); if (q < 90 * U) { if (q < (b.gd || 1e9)) b.gd = q; else { b.gz = 1; if (b.gd < 27 * U + b.R) graze(b); } } }
@@ -7514,8 +7564,8 @@ function tickAsts(dt, edt) {
     }
     a.x += a.vx * edt; a.y += a.vy * edt; a.rot += a.vr * edt; if (a.hit > 0) a.hit -= dt;
     if (bound(a, a.R, 0.8)) { const ex = a.x - CX, ey = a.y - CY, er = Math.hypot(ex, ey) || 1; a.vx -= ex / er * 60 * U; a.vy -= ey / er * 60 * U; }
-    if (r < rh + a.R * 0.3) {
-      swallow(a, 0.014 * a.size); asts.splice(i, 1);
+    if (r < rh * 1.5 + a.R * 0.3) {
+      noodleAst(a); swallow(a, 0.014 * a.size); asts.splice(i, 1);
       // story / endless: the hole doesn't clear waves for you - the rock comes back (it still spits a little stardust)
       if (gmode !== 'world' && !tut && wave > 0 && !boss) { const sz = a.size; queue.push({ t: rand(1.2, 2.4), u: astUnits(a), f: () => spawnOrbital(sz) }); }
       continue;
@@ -7612,7 +7662,7 @@ function tickDrones(dt, edt, dR) {
       eShot(d.x, d.y, Math.cos(a) * s, Math.sin(a) * s, 4, 0.4, 4 * U, '255,80,120');
       sfx.eshot();
     }
-    if (r < rh) { swallow(d, 0.03); drones.splice(i, 1); mpGone(d); if (gmode !== 'world' && !tut && !d.extra && wave > 0) spawnKind(d.kind, rand(1.5, 2.5)); continue; }
+    if (r < rh * 1.4) { noodleDrone(d); swallow(d, 0.03); drones.splice(i, 1); mpGone(d); if (gmode !== 'world' && !tut && !d.extra && wave > 0) spawnKind(d.kind, rand(1.5, 2.5)); continue; }
     if (ship && ship.inv <= 0 && dist2(d, ship) < (d.R + 9 * U) ** 2) { hurt(); if (!d.mini) { killDrone(i, false); continue; } if (ship) { const a = Math.atan2(ship.y - d.y, ship.x - d.x); ship.vx = Math.cos(a) * 420 * U; ship.vy = Math.sin(a) * 420 * U; } }
     if (Math.random() < 0.5) part(d.x - Math.cos(d.ang) * 10 * U, d.y - Math.sin(d.ang) * 10 * U, -Math.cos(d.ang) * 80 * U, -Math.sin(d.ang) * 80 * U, 0.25, dCol(d), 1.8 * Math.max(1, U), 0.2, 0.95);
   }
@@ -7745,7 +7795,7 @@ function update(dt, rdt) {
       droneF.frequency.setTargetAtTime(90 + 900 * t * t, AC.currentTime, 0.15);
       droneG.gain.setTargetAtTime(0.05 + 0.12 * t, AC.currentTime, 0.15);
     }
-    if (r < rh * 1.05) { if (gmode === 'world' && ow && ow.safe > 0 && gHole) { const hx = ship.x - gHole.x, hy = ship.y - gHole.y, hd = Math.hypot(hx, hy) || 1; ship.x = gHole.x + hx / hd * gHole.rh * 1.6; ship.y = gHole.y + hy / hd * gHole.rh * 1.6; ship.vx = hx / hd * 320 * U; ship.vy = hy / hd * 320 * U; } else killShip(); }
+    if (r < rh * 1.05) { if (gmode === 'world' && ow && ow.safe > 0 && gHole) { const hx = ship.x - gHole.x, hy = ship.y - gHole.y, hd = Math.hypot(hx, hy) || 1; ship.x = gHole.x + hx / hd * gHole.rh * 1.6; ship.y = gHole.y + hy / hd * gHole.rh * 1.6; ship.vx = hx / hd * 320 * U; ship.vy = hy / hd * 320 * U; } else killShip(true); }
   } else if (mode === 'play') {
     mult = lerp(mult, 1, dt * 3); lastMultInt = 1;
     if (lives > 0) { deadTimer -= rdt; if (deadTimer <= 0) { ship = mkShip(); ship.inv = 3; if (gmode === 'world' && ow) { const [x, y] = owSpawnPos(); ship.x = x; ship.y = y; ship.vx = 0; ship.vy = 0; camX = x; camY = y; owUpdateChunks(true); } ebullets = ebullets.filter(b => Math.hypot(b.x - ship.x, b.y - ship.y) > 250 * U); } }
@@ -7906,7 +7956,7 @@ function update(dt, rdt) {
     const dr = Math.pow(0.99, dt * 60); p.vx *= dr; p.vy *= dr;
     if (ship) { const mdx = ship.x - p.x, mdy = ship.y - p.y, md = Math.hypot(mdx, mdy); if (md < 150 * U * S.magnet) { p.vx += mdx / md * 900 * U * dt; p.vy += mdy / md * 900 * U * dt; } if (pw.vac > 0 && md < S.vacR * U) { p.vx = mdx / md * 900 * U; p.vy = mdy / md * 900 * U; } }
     p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; p.age += dt; p.rot += dt * 1.5; bound(p, 10, 0.5);
-    if (r < rh || p.life <= 0) { pickups.splice(i, 1); continue; }
+    if (r < rh) noodle(p, 14 * U, PICK[p.type].c, 0.9); if (r < rh || p.life <= 0) { pickups.splice(i, 1); continue; }
     if (ship && dist2(p, ship) < (22 * U) ** 2) {
       const P = PICK[p.type];
       switch (p.type) {
@@ -7949,7 +7999,7 @@ function update(dt, rdt) {
       }
     }
     d.x += d.vx * dt; d.y += d.vy * dt; d.life -= dt; d.rot += dt * 4; bound(d, 10, 0.5);
-    if (r < rh) { part(d.x, d.y, 0, 0, 0.4, '140,255,210', 3, 0); dust.splice(i, 1); continue; }
+    if (r < rh) { noodle(d, 6 * U, '140,255,210', 0.6); dust.splice(i, 1); continue; }
     if (d.life <= 0) dust.splice(i, 1);
   }
 
@@ -7971,7 +8021,7 @@ function update(dt, rdt) {
   }
 
   // ---- particles / rings / texts ----
-  tickShards(dt);
+  tickShards(dt); tickNoodles(rdt);
   tickParts(dt);
   for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i]; r.life -= rdt; r.r = r.max * (1 - Math.pow(r.life / r.maxL, 2)); if (r.life <= 0) rings.splice(i, 1); }
   for (let i = texts.length - 1; i >= 0; i--) { texts[i].life -= rdt; if (texts[i].life <= 0) texts.splice(i, 1); }
@@ -9292,10 +9342,10 @@ function draw() {
   if (tut && tut.bc) drawBeacon(tut.bc);
   if (pw.well > 0) drawWell();
   dynCollect(); aoGround();
-  for (const a of asts) { drawAst(a); aoNear(a); dynRock(a); }
+  for (const a of asts) { const q = tideOn(a); drawAst(a); aoNear(a); dynRock(a); if (q) ctx.restore(); }
   pbrIdle();
   units3DPre();
-  for (const d of drones) { if (d.mini) drawMini(d); else { drawDrone(d); droneHp(d); } }
+  for (const d of drones) { const q = tideOn(d); if (d.mini) drawMini(d); else { drawDrone(d); droneHp(d); } if (q) ctx.restore(); }
   if (boss) drawBoss(boss);
   drawBossFall();
   fluid();
@@ -9311,7 +9361,7 @@ function draw() {
     }
     ctx.setTransform(B);
   }
-  ctx.globalAlpha = 1; drawShards();
+  ctx.globalAlpha = 1; drawShards(); drawNoodles();
   ctx.lineCap = 'round';
   const bsk = BS(), bk = Math.max(1, U);
   for (const b of bullets) drawBullet(ctx, bsk, b, rtime, b.sat ? bk * 0.8 : bk);
@@ -9363,7 +9413,7 @@ function draw() {
   ctx.globalCompositeOperation = 'source-over';
   if (mp && gmode === 'world') mpDraw();
   if (ship && gmode === 'world' && ow && ow.safe > 0) drawAura(ship.x, ship.y, Math.min(1, ow.safe / 0.6), '200,150,255');
-  if (ship) drawShip();
+  if (ship) { const q = tideOn(ship); drawShip(); if (q) ctx.restore(); }
   if (muzT > 0.03) { if (ship) { const q = 17 * U, c = rgbOf(BS().col || '200,230,255', 0, time), G = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; soft(ctx, ship.x + Math.cos(ship.ang) * q, ship.y + Math.sin(ship.ang) * q, (13 + 9 * muzT) * U, c, 0.55 * muzT); soft(ctx, ship.x + Math.cos(ship.ang) * q, ship.y + Math.sin(ship.ang) * q, 5 * U, '255,250,240', 0.7 * muzT); ctx.globalCompositeOperation = G; } }
   if (ship && gmode === 'world' && ship.php != null && ship.php < PVPHP) { const w = 34 * U; ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(ship.x - w / 2, ship.y + 22 * U, w, 3.5 * U); ctx.fillStyle = 'rgb(255,110,110)'; ctx.fillRect(ship.x - w / 2, ship.y + 22 * U, w * clamp(ship.php / PVPHP, 0, 1), 3.5 * U); }
   for (const t of texts) {
