@@ -577,6 +577,16 @@ button:focus-visible,.gnode:focus-visible,.pf{outline:2px solid #8fe9ff!importan
 body.pad,body.pad *{cursor:none!important}
 @media (max-width:900px) and (min-height:521px){#garage .gnode:not(.cmp) .srn{white-space:normal;line-height:1.12;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}}
 @media (prefers-reduced-motion:reduce){.a1,.a2,.a3,.a4,.a5{animation-duration:.01s!important;animation-delay:0s!important}}
+#daily .hd,#daily .ft{max-width:720px}.dml{max-width:720px;display:flex;flex-direction:column;gap:10px;padding:18px 2px}
+.dm{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:14px;align-items:center;text-align:left;padding:14px 16px;border-radius:14px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02))}
+.dm>i,#dayToast>i{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;color:#ffd678;background:rgba(255,214,120,.1);border:1px solid rgba(255,214,120,.3)}.dm svg,#dayToast svg{width:22px;height:22px}
+.dm b{font-size:15px;font-weight:600}.dm small{display:block;color:var(--dim);font-size:12px}.dm em{font-style:normal;font-weight:600;color:var(--mint);white-space:nowrap}
+.dmt{height:6px;border-radius:3px;background:rgba(255,255,255,.09);margin:9px 0 6px;overflow:hidden}.dmt u{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#ff9d55,#ffd678)}
+.dm.ok{border-color:rgba(143,255,214,.4);background:rgba(143,255,214,.05)}.dm.ok>i{color:var(--mint);background:rgba(143,255,214,.1);border-color:rgba(143,255,214,.4)}.dm.ok .dmt u{background:var(--mint)}.dm.all{border-style:dashed}.dm.all small{margin-top:3px}.dm.all em{color:rgb(200,165,255)}
+#dayToast{position:fixed;z-index:6;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:12px;width:max-content;max-width:88vw;padding:9px 16px 9px 9px;border-radius:14px;background:rgba(7,9,18,.9);border:1px solid rgba(255,214,120,.45);box-shadow:0 10px 40px rgba(0,0,0,.5);pointer-events:none;opacity:0;transform:translate(-50%,20px)}
+#dayToast small{display:block;font-size:11px;color:#ffd678;letter-spacing:.06em}#dayToast b{font-size:14px;font-weight:600}#dayToast em{font-style:normal;font-weight:600;color:var(--mint);margin-left:6px;white-space:nowrap}
+#dayToast.on{animation:dtoast 3.2s cubic-bezier(.2,.8,.2,1) both}@keyframes dtoast{0%{opacity:0;transform:translate(-50%,24px)}9%,86%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-10px)}}
+@media (max-width:480px){.icons{flex-wrap:nowrap}}
 </style>
 </head>
 <body>
@@ -598,6 +608,7 @@ body.pad,body.pad *{cursor:none!important}
       <button class="ib" id="pilotBtn"><i data-ic="user"></i><span>Profile</span></button>
       <button class="ib" id="orbBtn"><i data-ic="orb"></i><span>Orbs</span><b class="cnt hidden" id="orbN"></b></button>
       <button class="ib" id="beastBtn"><i data-ic="enemy"></i><span>Enemies</span><i class="dotn hidden" id="beastDot"></i></button>
+      <button class="ib" id="dayBtn"><i data-ic="rate"></i><span>Missions</span><b class="cnt hidden" id="dayN"></b></button>
       <button class="ib" id="setBtn"><i data-ic="gear"></i><span>Settings</span></button>
     </div>
     <div class="meta a4"><span>Best <b id="bestM">0</b></span><span class="mint">◆ <b id="dustM">0</b></span></div>
@@ -800,6 +811,13 @@ body.pad,body.pad *{cursor:none!important}
   <div class="ft a4"><button class="play sm" id="bxBack"><span class="pm">DONE</span></button></div>
 </div>
 
+<div id="daily" class="ov scr hidden">
+  <div class="hd a1"><div><div class="h3">DAILY MISSIONS</div><div class="sub" id="daySub"></div></div><div class="pill" id="dayPill"></div></div>
+  <div class="list a2 dml" id="dayC"></div>
+  <div class="ft a3"><button class="play sm" id="dayBack"><span class="pm">DONE</span></button></div>
+</div>
+
+<div id="dayToast"></div>
 <div id="roadmap" class="ov scr hidden">
   <div class="hd a1"><div><div class="h3">SECTOR MAP</div><div class="sub">Scroll to a sector and press Play. Tap the centred sector to launch straight away.</div></div><div class="pill" id="mapProg"></div></div>
   <div class="mapw a2"><div class="mapv" id="mapV"><svg id="mapPath"></svg><div id="rList"></div></div><div class="mnav"><button id="mUp" aria-label="Previous sector">▲</button><button id="mDn" aria-label="Next sector">▼</button></div></div>
@@ -829,7 +847,7 @@ body.pad,body.pad *{cursor:none!important}
 <script>
 'use strict';
 // Versioning: next version -> next whole number (4.00), sub version -> +0.01 (3.01)
-const VERSION = '4.82';
+const VERSION = '4.83';
 const TAU = Math.PI * 2;
 const cv = document.getElementById('c'); let ctx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
@@ -3407,6 +3425,7 @@ function startSector() {
   waveTimer = 3.2;
 }
 function startWave() {
+  if (wave > 0) day('wave');
   wave++;
   const M = TH.mods, ew = (sector - 1) * 2 + wave;
   const bossWave = wave === WPS;
@@ -3481,8 +3500,51 @@ function sectorClear() {
   $('clDot').classList.toggle('hidden', !affordable());
   show('cleared');
 }
+// ================= DAILY MISSIONS (V4.83) =================
+// three a day, the same for everyone, picked from the date. They count in every mode and pay out by themselves.
+const DAYM = [
+  { k: 'drone', t: n => `Destroy ${n} enemy ships`, n: [25, 40, 60], r: [150, 200, 260], ic: 'enemy' }, { k: 'rock', t: n => `Break ${n} asteroids`, n: [40, 60, 90], r: [120, 160, 220], ic: 'damage' },
+  { k: 'graze', t: n => `Dodge ${n} shots by a hair`, n: [10, 18, 30], r: [160, 220, 300], ic: 'dash' }, { k: 'boss', t: n => n > 1 ? `Defeat ${n} bosses` : 'Defeat a boss', n: [1, 2], r: [220, 340], ic: 'bombbay' },
+  { k: 'dust', t: n => `Collect ${n} stardust in flight`, n: [60, 100, 160], r: [120, 160, 220], ic: 'magnet' }, { k: 'combo', t: n => `Reach a ${n} combo`, n: [15, 25, 40], r: [150, 210, 300], ic: 'rate', max: 1 },
+  { k: 'wave', t: n => `Clear ${n} waves`, n: [5, 8, 12], r: [140, 190, 260], ic: 'multi' }, { k: 'mult', t: n => `Get the multiplier to ×${n} near a black hole`, n: [2, 3, 4], r: [130, 190, 280], ic: 'hull', max: 1 },
+  { k: 'dash', t: n => `Dash ${n} times`, n: [20, 35, 50], r: [100, 130, 170], ic: 'engine' }];
+const dayKey = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+let dayT = -1e9, dayL = null, dayK = '';
+function dayList() { // today's three
+  const now = performance.now(); if (now - dayT > 5000 || !dayL) { dayT = now; const k = dayKey(); if (k !== dayK) { dayK = k; let h = 7; for (const c of k) h = (h * 31 + c.charCodeAt(0)) >>> 0; const R = () => (h = (h * 1103515245 + 12345) >>> 0, (h >>> 8) / 16777216), P = DAYM.slice(); dayL = [0, 1, 2].map(() => { const m = P.splice(R() * P.length | 0, 1)[0], q = R() * m.n.length | 0; return { m, n: m.n[q], r: m.r[q] }; }); } }
+  const D = save.daily; if (!D || D.d !== dayK || !Array.isArray(D.p)) save.daily = { d: dayK, p: [0, 0, 0], a: 0 }; return dayL;
+}
+function day(k, v = 1) {
+  if (tut || devGod || mode !== 'play') return; const L = dayList(), D = save.daily; for (let i = 0; i < 3; i++) {
+    const q = L[i]; if (q.m.k !== k || D.p[i] >= q.n) continue; const nv = Math.min(q.n, q.m.max ? Math.max(D.p[i], Math.floor(v)) : D.p[i] + v); if (nv === D.p[i]) continue; D.p[i] = nv; saveDirty = true; if (D.p[i] < q.n) continue;
+    save.dust += q.r; runDust += q.r; dustPop = 1; [660, 880, 1175].forEach((f, j) => setTimeout(() => tone(f, 0.22, 'triangle', 0.07), j * 90)); dayToast(q.m.t(q.n), '◆ ' + q.r, q.m.ic);
+    if (D.p.every((p, j) => p >= L[j].n) && !D.a) { D.a = 1; save.orbs = save.orbs || {}; save.orbs.void = (save.orbs.void || 0) + 1; setTimeout(() => dayToast('All missions done today', '+1 Void Orb', 'bag'), 3400); } persist();
+  }
+}
+function dayToast(t, r, ic) { const e = $('dayToast'); e.innerHTML = `<i>${icoSvg(ic)}</i><div><small>Mission complete</small><b>${t}</b></div><em>${r}</em>`; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
+const icoSvg = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${(ICONS[k] || []).map(d => `<path d="${d}"/>`).join('')}</svg>`;
+function renderDaily() {
+  const L = dayList(), D = save.daily, n = D.p.filter((p, i) => p >= L[i].n).length, m = new Date(), left = Math.max(0, 1440 - m.getHours() * 60 - m.getMinutes());
+  $('dayPill').innerHTML = `${n}/3 <small>DONE</small>`; $('daySub').textContent = `Three new missions every day, in any mode. New ones in ${Math.floor(left / 60)} h ${left % 60} min.`;
+  $('dayC').innerHTML = L.map((q, i) => { const p = Math.min(D.p[i], q.n), ok = p >= q.n; return `<div class="dm${ok ? ' ok' : ''}"><i>${icoSvg(q.m.ic)}</i><div class="dmb"><b>${q.m.t(q.n)}</b><div class="dmt"><u style="width:${p / q.n * 100}%"></u></div><small>${ok ? 'Done' : fmt(p) + ' / ' + fmt(q.n)}</small></div><em>◆ ${q.r}</em></div>`; }).join('') + `<div class="dm all${D.a ? ' ok' : ''}"><i>${icoSvg('bag')}</i><div class="dmb"><b>Finish all three</b><small>${D.a ? 'Collected. See you tomorrow!' : 'Bonus on top of the rewards above'}</small></div><em>+1 Void Orb</em></div>`;
+}
+function openDaily() { hideAll(); show('daily'); renderDaily(); }
+// ================= CLOSE CALLS AND COMBOS (V4.83) =================
+let muzT = 0, grzT = -9, grzN = 0, lastBeat = 0, lastSince = 0;
+function graze(b) { // a shot that passes this close and misses is worth something
+  grzN = time - grzT < 1.2 ? grzN + 1 : 1; grzT = time; const p = Math.round(20 * mult * Math.min(5, grzN)); score += p; secScore += p; if (chain > 0) chainT = Math.max(chainT, 1.6); ship.dcd -= 0.2;
+  const a = Math.atan2(b.y - ship.y, b.x - ship.x); for (let i = 0; i < 6; i++) { const q = a + rand(-0.5, 0.5), s = rand(120, 300) * U; part(ship.x + Math.cos(a) * 13 * U, ship.y + Math.sin(a) * 13 * U, Math.cos(q) * s, Math.sin(q) * s, rand(0.15, 0.35), '190,245,255', 1.6 * Math.max(1, U), 0, 0.92); }
+  tone(1250 + Math.min(6, grzN) * 160, 0.07, 'sine', 0.035, 1900); const T = texts.find(t => t.gz && t.life > 0.3), tx = 'CLOSE CALL' + (grzN > 1 ? ' ×' + grzN : ''); if (T) { T.txt = tx; T.life = Math.max(T.life, 0.8); } else { popText(ship.x, ship.y - 34 * U, tx, 'rgb(190,245,255)', 12); if (texts.length) texts[texts.length - 1].gz = 1; } day('graze');
+}
+function comboUp() { const w = { 10: 'NICE', 25: 'ON FIRE', 50: 'UNSTOPPABLE', 100: 'BLACK HOLE HUNGRY' }[chain]; if (!w || !ship) return; popText(ship.x, ship.y - 84 * U, w + '  ×' + chain, 'rgb(255,150,225)', chain >= 50 ? 22 : 17); ring(ship.x, ship.y, 70 + chain, '255,130,220', 0.5, 3); [523, 659, 784].forEach((f, i) => setTimeout(() => tone(f * (chain >= 50 ? 1.33 : 1), 0.12, 'triangle', 0.05), i * 60)); }
+// your last ship: the edges of the screen breathe red, with a heartbeat for the first seconds
+function drawLastShip() {
+  if (lives !== 1 || !ship || devGod || tut || mode !== 'play' || S.lives <= 1) { lastSince = 0; return; } if (!lastSince) lastSince = rtime; const a = rtime - lastSince, ph = rtime * 1.15 % 1, bt = Math.exp(-ph * 7) + 0.7 * Math.exp(-Math.abs(ph - 0.24) * 14);
+  if (a < 7 && rtime - lastBeat > 0.87 && !paused) { lastBeat = rtime; tone(58, 0.13, 'sine', 0.1, 40); setTimeout(() => tone(52, 0.15, 'sine', 0.07, 36), 210); }
+  const c = stamp('lastv', 128, X => { const g = X.createRadialGradient(0, 0, 62, 0, 0, 158); g.addColorStop(0, 'rgba(255,30,30,0)'); g.addColorStop(0.45, 'rgba(255,30,30,.16)'); g.addColorStop(1, 'rgba(255,20,20,.9)'); X.fillStyle = g; X.fillRect(-128, -128, 256, 256); }); ctx.save(); ctx.globalAlpha = hudA * Math.min(1, a) * (0.09 + 0.13 * bt * (0.4 + 0.6 * O('fls') / 100)); ctx.drawImage(c, 0, 0, W, H); ctx.restore();
+}
 function addScore(base, x, y) {
-  chain++; chainT = 2.2;
+  chain++; chainT = 2.2; comboUp(); day('combo', chain);
   const cm = (1 + Math.min(chain - 1, 30) * 0.05) * (surge > 0 ? 2 : 1);
   const p = Math.round(base * mult * cm);
   score += p; secScore += p; kills++;
@@ -3524,7 +3586,7 @@ function hurt() {
   if (!ship || ship.inv > 0 || finCine() >= 0) return;
   if (pw.shield > 0) {
     shatter(ship.x, ship.y, (22 + (pw.shield - 1) * 5) * U, '100,255,160');
-    pw.shield--; shieldReT = 0; ship.inv = S.shieldInv; sfx.shield(); buzz(40); freeze = Math.max(freeze, 0.05);
+    pw.shield--; shieldReT = 0; ship.inv = S.shieldInv; sfx.shield(); buzz(40); if (gmode !== 'world') freeze = Math.max(freeze, 0.05);
     return;
   }
   killShip();
@@ -3587,7 +3649,7 @@ function breakAst(j, scored) {
   sfx.boom(0.35 + 0.2 * a.size); shake = Math.min(25, shake + a.size * 2);
   if (a.size > 1) for (const ch of splitAst(a)) asts.push(ch);
   if (scored && !tut && dropRoll(0.06 * S.luck)) dropPickup(a.x, a.y);
-  if (scored) tutEv('rock');
+  if (scored) { tutEv('rock'); day('rock'); }
 }
 function killDrone(i, scored) {
   const d = drones[i]; drones.splice(i, 1); d.dead = true;
@@ -3599,7 +3661,7 @@ function killDrone(i, scored) {
     else { const by = mpBy != null ? mpBy : scored ? mp.id : ''; if (d.nid != null) mp.ev.push(['k', d.nid, by]); mine = scored && by === mp.id; drop = scored && by !== ''; }
   }
   if (d.kind === 'splitter' && !mpc) for (let k = 0; k < 3; k++) { const s2 = droneObj(d.x + rand(-12, 12) * U, d.y + rand(-12, 12) * U, 'seeker'); s2.extra = true; s2.hp = 0.7; s2.vx = rand(-200, 200) * U; s2.vy = rand(-200, 200) * U; drones.push(s2); }
-  if (mine) { addScore(K.sc * (d.mini ? 10 : 1), d.x, d.y); freeze = Math.max(freeze, 0.03); }
+  if (mine) { addScore(K.sc * (d.mini ? 10 : 1), d.x, d.y); if (d.mini && gmode !== 'world') freeze = Math.max(freeze, 0.04); day('drone'); if (d.mini) day('boss'); } // no pause per kill: in a busy fight that reads as stutter
   if (drop) dropDust(d.x, d.y, K.du * (d.mini ? 6 : 1));
   if (gmode === 'world' && ow && !mpc && drop) owKillDrops(d, K);
   if (d.mini) { ring(d.x, d.y, 200, '255,90,90', 0.8, 5); shake = Math.min(25, shake + 10); }
@@ -3620,7 +3682,7 @@ function killBoss() {
     burst(x, y, 70, k % 2 ? TH.boss : '255,240,200', 380, 1.8, 3); ring(x, y, 160 + k * 40, TH.boss, 0.8, 4); sfx.boom(1.4); fluidBoom(x, y, (50 + k * 8) * U, k % 2 ? TH.boss : '255,150,60', 1.1, 1.1);
   } });
   queue.push({ t: 1.16, f: () => bossFall(b.x, b.y) });
-  save.orbs = save.orbs || { void: 0, stellar: 0 }; save.orbs.void++; secOrbs++; persist();
+  day('boss'); save.orbs = save.orbs || { void: 0, stellar: 0 }; save.orbs.void++; secOrbs++; persist();
   announce('Boss defeated', { big: true, sub: '+1 ship  ·  +1 bomb  ·  +1 Void Orb', col: TH.boss, dur: 2.8, now: true });
   shake = 32; buzz([80, 50, 160]); flash = 0.8; flashCol = '255,220,170'; slowmo(0.2, 2);
   lives = Math.min(S.maxLives, lives + 1); bombs = Math.min(S.maxBombs, bombs + 1);
@@ -3653,7 +3715,7 @@ function gameOver() {
   if (gmode === 'waves') save.bestWave = Math.max(save.bestWave || 0, wv);
   save.lb = (save.lb || []).concat([{ s: score, sec: sector, d: Date.now() }]).sort((a, b) => b.s - a.s).slice(0, 5);
   persist();
-  $('oScore').textContent = fmt(score);
+  { const t0 = performance.now(), end = score, run = n => { const q = clamp((n - t0) / 1100, 0, 1); $('oScore').textContent = fmt(Math.round(end * (1 - Math.pow(1 - q, 3)))); if (q < 1 && mode === 'over') requestAnimationFrame(run); else $('oScore').textContent = fmt(end); }; requestAnimationFrame(run); }
   $('oBestWrap').innerHTML = nb ? '<span class="badge">NEW BEST</span>' : `<div class="bestl">Best <b>${fmt(save.best)}</b></div>`;
   $('oTiles').innerHTML =
     (gmode === 'waves' ? `<div class="tile"><b>${wv}</b><span>${nbw ? 'Wave · best!' : 'Wave (best ' + save.bestWave + ')'}</span></div>` : `<div class="tile"><b>${sector}</b><span>Sector</span></div>`) +
@@ -3689,7 +3751,7 @@ function goMenu() {
 }
 
 // ================= UI: overlays =================
-const OVS = ['login', 'tutAsk', 'modes', 'mp', 'mpOut', 'beast', 'menu', 'over', 'pause', 'cleared', 'hangar', 'roadmap', 'profile', 'settings', 'crate'];
+const OVS = ['daily', 'login', 'tutAsk', 'modes', 'mp', 'mpOut', 'beast', 'menu', 'over', 'pause', 'cleared', 'hangar', 'roadmap', 'profile', 'settings', 'crate'];
 function hideAll() { for (const id of OVS) $(id).classList.add('hidden'); }
 function show(id) { $(id).classList.remove('hidden'); }
 const playLabel = n => (n > NS ? 'Endless' : 'Sector ' + n) + ' · ' + themeFor(n).name;
@@ -3708,6 +3770,7 @@ function refreshMenu() {
   $('ver').textContent = 'V ' + VERSION;
   $('pilotBtn').querySelector('span').textContent = cloudUser ? (save.name || cloudUser) : 'Profile';
   $('ctrlHint').textContent = ctrlText();
+  { const L = dayList(), n = save.daily.p.filter((p, i) => p < L[i].n).length; $('dayN').textContent = n; $('dayN').classList.toggle('hidden', !n); }
 }
 function buildKeysRef() {
   const k = s => `<span class="kc">${s}</span>`;
@@ -4813,7 +4876,7 @@ $('mDn').onclick = () => { sfx.ui(); mapGo(Math.min(NS, mapFocus + 1), true); };
 // ================= SAVE CODES / PROFILE =================
 function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
 function packSave() {
-  return { v: 1, n: save.name || '', d: save.dust, u: save.up, k: save.unlocked, s: save.sel, b: save.best, sb: save.sbest, dp: save.deep || 0, sk: save.skins || ['scrap'], ss: save.skin || 'scrap', bk: save.bskins || ['pellet'], bs: save.bskin || 'pellet', ob: save.orbs || {}, uv: 3, sn: save.seen || {}, ab: save.abil || {} };
+  return { v: 1, n: save.name || '', d: save.dust, u: save.up, k: save.unlocked, s: save.sel, b: save.best, sb: save.sbest, dp: save.deep || 0, sk: save.skins || ['scrap'], ss: save.skin || 'scrap', bk: save.bskins || ['pellet'], bs: save.bskin || 'pellet', ob: save.orbs || {}, uv: 3, sn: save.seen || {}, ab: save.abil || {}, ...(save.daily ? { dl: save.daily } : {}) };
 }
 function encodeSave() {
   const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(packSave())))).replace(/=+$/, '');
@@ -4840,7 +4903,7 @@ function unpackSave(o) {
   const unlocked = num(o.k, 1, NS + 1);
   const bsk_ = ['pellet'].concat(Array.isArray(o.bk) ? o.bk.filter(id => id !== 'pellet' && BSKINS.some(x => x.id === id)) : []);
   const skins = ['scrap'].concat(Array.isArray(o.sk) ? o.sk.filter(id => id !== 'scrap' && SKINS.some(x => x.id === id)) : []);
-  return { name: String(o.n || '').slice(0, 16), dust: num(o.d, 0, 1e9) + homRef + lref, up, unlocked, sel: num(o.s, 1, unlocked), best: Math.max(num(o.b, 0, 1e12), ...Object.values(sb), 0), sbest: sb, deep: num(o.dp, 0, 1e6), skins, skin: skins.includes(o.ss) ? o.ss : 'scrap', bskins: bsk_, bskin: bsk_.includes(o.bs) ? o.bs : 'pellet', abil, seen: (() => { const sn = o.sn && typeof o.sn === 'object' ? o.sn : {}, r = { k: {}, b: {} }; for (const k of KINDS) if (sn.k && sn.k[k]) r.k[k] = 1; for (let i = 1; i <= NS; i++) if (sn.b && sn.b[i]) r.b[i] = 1; return r; })(), orbs: { void: num((o.ob || {}).void, 0, 999), stellar: num((o.ob || {}).stellar, 0, 999), quasar: num((o.ob || {}).quasar, 0, 999) } };
+  return { name: String(o.n || '').slice(0, 16), dust: num(o.d, 0, 1e9) + homRef + lref, up, unlocked, sel: num(o.s, 1, unlocked), best: Math.max(num(o.b, 0, 1e12), ...Object.values(sb), 0), sbest: sb, deep: num(o.dp, 0, 1e6), skins, skin: skins.includes(o.ss) ? o.ss : 'scrap', bskins: bsk_, bskin: bsk_.includes(o.bs) ? o.bs : 'pellet', abil, seen: (() => { const sn = o.sn && typeof o.sn === 'object' ? o.sn : {}, r = { k: {}, b: {} }; for (const k of KINDS) if (sn.k && sn.k[k]) r.k[k] = 1; for (let i = 1; i <= NS; i++) if (sn.b && sn.b[i]) r.b[i] = 1; return r; })(), orbs: { void: num((o.ob || {}).void, 0, 999), stellar: num((o.ob || {}).stellar, 0, 999), quasar: num((o.ob || {}).quasar, 0, 999), holy: num((o.ob || {}).holy, 0, 999) }, ...(o.dl && typeof o.dl === 'object' && /^\d{4}-\d\d-\d\d$/.test(o.dl.d) && Array.isArray(o.dl.p) ? { daily: { d: o.dl.d, p: [0, 1, 2].map(i => num(o.dl.p[i], 0, 1e6)), a: o.dl.a ? 1 : 0 } } : {}) };
 }
 let loadArmed = null;
 function openProfile() {
@@ -4873,6 +4936,8 @@ function slPreview(k, v) {
   if (k === 'shk') shake = 14;
   if (k === 'fls') { flash = 0.45; flashCol = '255,255,255'; }
 }
+$('dayBtn').onclick = () => { audio(); sfx.ui(); openDaily(); };
+$('dayBack').onclick = () => { sfx.ui(); goMenu(); };
 $('setBtn').onclick = () => { audio(); sfx.ui(); setFrom = 'menu'; hideAll(); show('settings'); renderSettings(); $('sTutRow').classList.remove('hidden'); };
 let setFrom = 'menu';
 $('sBack').onclick = () => { if (setFrom === 'pause' && mode === 'play') { setFrom = 'menu'; hideAll(); show('pause'); setPause(true); } else { setFrom = 'menu'; goMenu(); } };
@@ -5888,7 +5953,7 @@ function owWbEnd(dead) {
   ebullets = []; if (!mp || mp.host) drones = [];
   if (dead) {
     // the reward is yours right away - the show just catches up
-    const k = Math.random() < 0.2 ? 'holy' : 'quasar'; B.out.k = k;
+    const k = Math.random() < 0.2 ? 'holy' : 'quasar'; B.out.k = k; day('boss');
     save.orbs = save.orbs || { void: 0, stellar: 0 }; save.orbs[k] = (save.orbs[k] || 0) + 1; persist();
     if (ship) addScore(20000, ship.x, ship.y);
     B.out.cin = Math.hypot(camX, camY) < Math.max(1500 * U, Math.max(W, H) * 1.2); bullets.length = 0; missiles.length = 0; if (B.out.cin) { ann = null; annQ = []; } else announce(B.name + ' was destroyed', { kick: 'World boss', col: B.col, dur: 2.4, now: true });
@@ -7098,6 +7163,7 @@ addEventListener('keydown', e => {
     else if (!$('roadmap').classList.contains('hidden')) $('rBack').click();
     else if (!$('profile').classList.contains('hidden')) $('pBack').click();
     else if (!$('settings').classList.contains('hidden')) $('sBack').click();
+    else if (!$('daily').classList.contains('hidden')) $('dayBack').click();
     else if (!$('beast').classList.contains('hidden')) { if (!$('bxM').classList.contains('hidden')) $('bxX').click(); else $('bxBack').click(); }
     else if (!$('mp').classList.contains('hidden')) $('mpBack').click();
   }
@@ -7303,7 +7369,7 @@ function update(dt, rdt) {
     ship.dcd -= dt;
     if (wasCool && ship.dcd <= 0) dashFlash = 1;
     if (wantDash && ship.dcd <= 0 && !(gmode === 'world' && owChoosing)) {
-      tutEv('dash');
+      tutEv('dash'); day('dash');
       let dx = ix, dy = iy;
       if (Math.hypot(dx, dy) < 0.2) { dx = Math.cos(ship.ang); dy = Math.sin(ship.ang); }
       const l = Math.hypot(dx, dy); dx /= l; dy /= l;
@@ -7327,7 +7393,7 @@ function update(dt, rdt) {
     if (skx === 'ghost') { ship.gT = (ship.gT || 0) - dt; if (ship.gT <= 0 && sp > 120 * U) { ship.gT = 0.07; ghosts.push({ x: ship.x, y: ship.y, ang: ship.ang, life: 0.28, col: trailCol(), sk: 1 }); } }
     if (skx === 'hole' && Math.random() < 0.7) { const a = rand(0, TAU), rr0 = 34 * U; part(ship.x + Math.cos(a) * rr0, ship.y + Math.sin(a) * rr0, (-Math.cos(a) * 60 - Math.sin(a) * 90) * U + ship.vx, (-Math.sin(a) * 60 + Math.cos(a) * 90) * U + ship.vy, 0.35, Math.random() < 0.5 ? '255,200,140' : '255,140,70', 1.6 * Math.max(1, U), 0, 1); }
     const t = clamp((dR - r) / (dR - rh * 1.6), 0, 1);
-    mult = 1 + 4 * Math.pow(t, 1.15); maxMult = Math.max(maxMult, mult);
+    mult = 1 + 4 * Math.pow(t, 1.15); maxMult = Math.max(maxMult, mult); if (mult >= 2) day('mult', mult + 0.02);
     const mi = Math.floor(mult + 0.001);
     if (mi > lastMultInt) { multPop = 1; sfx.tick(mi); }
     lastMultInt = mi;
@@ -7385,7 +7451,7 @@ function update(dt, rdt) {
         const a = ship.ang + da, s = 820 * U * S.bspeed + fwd, ox = -sa * off * U, oy = ca * off * U;
         bullets.push({ x: ship.x + ca * 16 * U + ox, y: ship.y + sa * 16 * U + oy, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1.4, dmg: S.dmg, pierce: Math.floor(S.pierce) + (Math.random() < S.pierce % 1 ? 1 : 0), hits: null, hom: pw.seek > 0 ? (gmode === 'world' ? OWH[(ow && ow.ab.seek) || 1] : 1.6) : 0 });
       }
-      sfx.shoot(); retKick = 1;
+      sfx.shoot(); retKick = 1; muzT = 1;
       if (mp && gmode === 'world') for (let q = Math.max(0, bullets.length - angs.length); q < bullets.length; q++) { const b = bullets[q]; if (mp.shots.length < 12) mp.shots.push([Math.round(b.x / U), Math.round(b.y / U), Math.round(b.vx / U), Math.round(b.vy / U), Math.round(b.dmg * 10)]); }
     }
     missileCD -= dt;
@@ -7473,7 +7539,8 @@ function update(dt, rdt) {
     b.x += b.vx * edt; b.y += b.vy * edt; b.life -= edt;
     if (r < rh || b.life <= 0 || outOfWorld(b, 60)) { ebullets.splice(i, 1); continue; }
     if (ship && pw.defl > 0) { const dd = Math.hypot(b.x - ship.x, b.y - ship.y); if (dd < 44 * U + b.R && dd > 20 * U) { const ba = Math.atan2(b.y - ship.y, b.x - ship.x); for (let k = 0; k < 3; k++) { let da = ba - (defA + k * TAU / 3); da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) < 0.65) { burst(b.x, b.y, 6, PICK.defl.c, 120, 0.3, 1.8); ebullets.splice(i, 1); b.gone = true; break; } } if (b.gone) continue; } }
-    if (ship && ship.inv <= 0 && dist2(b, ship) < (8 * U + b.R) ** 2) { ebullets.splice(i, 1); hurt(); }
+    if (ship && ship.inv <= 0 && dist2(b, ship) < (8 * U + b.R) ** 2) { ebullets.splice(i, 1); hurt(); continue; }
+    if (ship && !b.gz && ship.inv <= 0) { const q = Math.sqrt(dist2(b, ship)); if (q < 90 * U) { if (q < (b.gd || 1e9)) b.gd = q; else { b.gz = 1; if (b.gd < 27 * U + b.R) graze(b); } } }
   }
 
   // ---- asteroids ----
@@ -7723,7 +7790,7 @@ function update(dt, rdt) {
       if (md < 120 * U * S.magnet) { d.vx += mdx / md * 1500 * U * dt; d.vy += mdy / md * 1500 * U * dt; }
       if (pw.vac > 0 && md < S.vacR * U) { d.vx = mdx / md * 1100 * U; d.vy = mdy / md * 1100 * U; }
       if (md < 16 * U) {
-        save.dust += d.v; runDust += d.v; secDust += d.v; saveDirty = true; tutEv('dust'); sfx.dust(); dustPop = 1;
+        save.dust += d.v; runDust += d.v; secDust += d.v; saveDirty = true; day('dust', d.v); tutEv('dust'); sfx.dust(); dustPop = 1;
         part(d.x, d.y, 0, 0, 0.3, '140,255,210', 3 * Math.max(1, U), 0);
         dust.splice(i, 1); continue;
       }
@@ -7828,7 +7895,7 @@ function traceBeam(TG, dt) {
   }
 }
 function animUI(rdt) {
-  const k = x => Math.min(1, rdt * x);
+  const k = x => 1 - Math.exp(-rdt * x); // the same glide at any frame rate
   if (dispScore > score) dispScore = score;
   dispScore += (score - dispScore) * k(9); if (score - dispScore < 0.5) dispScore = score;
   scorePop = Math.max(0, scorePop - rdt * 3); dustPop = Math.max(0, dustPop - rdt * 4);
@@ -7857,7 +7924,7 @@ function animUI(rdt) {
     if (s.x < -0.65 * W) s.x += 1.3 * W; else if (s.x > 0.65 * W) s.x -= 1.3 * W;
     if (s.y < -0.65 * H) s.y += 1.3 * H; else if (s.y > 0.65 * H) s.y -= 1.3 * H;
   }
-  edgeFlash = Math.max(0, edgeFlash - rdt * 2.5);
+  edgeFlash = Math.max(0, edgeFlash - rdt * 2.5); muzT = Math.max(0, muzT - rdt * 14);
   const tx = ship && !follow ? clamp((CX - ship.x) * 0.03, -18, 18) : clamp(-(camX - CX) * 0.02, -18, 18), ty = ship && !follow ? clamp((CY - ship.y) * 0.03, -18, 18) : clamp(-(camY - CY) * 0.02, -18, 18);
   nebOX = lerp(nebOX, tx, k(2)); nebOY = lerp(nebOY, ty, k(2));
   if (mode === 'play' && !bestFlag && runBest > 0 && score > runBest) { bestFlag = true; newBestT = 3.5; sfx.tick(6); }
@@ -9159,6 +9226,7 @@ function draw() {
   if (mp && gmode === 'world') mpDraw();
   if (ship && gmode === 'world' && ow && ow.safe > 0) drawAura(ship.x, ship.y, Math.min(1, ow.safe / 0.6), '200,150,255');
   if (ship) drawShip();
+  if (muzT > 0.03) { if (ship) { const q = 17 * U, c = rgbOf(BS().col || '200,230,255', 0, time), G = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; soft(ctx, ship.x + Math.cos(ship.ang) * q, ship.y + Math.sin(ship.ang) * q, (13 + 9 * muzT) * U, c, 0.55 * muzT); soft(ctx, ship.x + Math.cos(ship.ang) * q, ship.y + Math.sin(ship.ang) * q, 5 * U, '255,250,240', 0.7 * muzT); ctx.globalCompositeOperation = G; } }
   if (ship && gmode === 'world' && ship.php != null && ship.php < PVPHP) { const w = 34 * U; ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(ship.x - w / 2, ship.y + 22 * U, w, 3.5 * U); ctx.fillStyle = 'rgb(255,110,110)'; ctx.fillRect(ship.x - w / 2, ship.y + 22 * U, w * clamp(ship.php / PVPHP, 0, 1), 3.5 * U); }
   for (const t of texts) {
     const age = t.max - t.life, a = Math.min(1, t.life * 2.5), s = 0.7 + 0.3 * easeOut(clamp(age / 0.15, 0, 1));
@@ -9181,6 +9249,7 @@ function draw() {
   if (flash > 0 && O('fls') > 0) { ctx.fillStyle = `rgba(${flashCol},${flash * 0.32 * O('fls') / 100})`; ctx.fillRect(0, 0, W, H); }
   drawBars();
   if (O('fps')) drawFps();
+  drawLastShip();
   drawHUD();
   drawIndicators();
   drawSticks();
