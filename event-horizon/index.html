@@ -850,7 +850,7 @@ body.pad,body.pad *{cursor:none!important}
 <script>
 'use strict';
 // Versioning: next version -> next whole number (4.00), sub version -> +0.01 (3.01)
-const VERSION = '4.85';
+const VERSION = '4.86';
 const TAU = Math.PI * 2;
 const cv = document.getElementById('c'); let ctx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
@@ -1049,7 +1049,7 @@ function bossFall(x, y) { ripple(x, y, 700 * U, 24 * U, 1.1); bkW = { x, y, t: t
 function drawBossFall() { if (!bkW) return; const a = time - bkW.t; if (a > 2.2 || a < 0) { bkW = null; return; } ctx.save(); ctx.translate(bkW.x, bkW.y); const k = Math.exp(-a * 2.1); softRays(ctx, 14 * U, 520 * U * (0.5 + a), bkW.c, 0.5 * k, 14, rtime); ctx.globalCompositeOperation = 'lighter'; soft(ctx, 0, 0, 260 * U * (0.7 + a * 0.5), bkW.c, 0.75 * k); soft(ctx, 0, 0, 70 * U, '255,246,232', Math.min(1, 1.2 * Math.exp(-a * 4))); ctx.restore(); }
 // ================= QUALITY LEVELS (V4.79) =================
 // every effect has its own level: 0 off, 1 fast, 2 medium, 3 high, 4 ultra. A preset sets them all; changing one makes it
-// 'custom'. 'auto' starts at high and steps down when frames run slow (gfxAuto 0..3, 3 = the lightest mix there is).
+// 'custom'. 'auto' starts at high and steps down when frames run slow (gfxAuto 0..5, 5 = the lightest mix there is).
 const QKEYS = ['res', 'nbv', 'lens', 'flu', 'vol', 'blm', 'dyn', 'ao', 'm3d', 'pbr', 'prt', 'bgd'], QSET = new Set(QKEYS), QPRE = { fast: 1, med: 2, high: 3, ultra: 4 };
 const QMIN = { res: 0, nbv: 1, lens: 0, flu: 0, vol: 0, blm: 1, dyn: 0, ao: 0, m3d: 1, pbr: 0, prt: 1, bgd: 0 };
 function gfxMode() {
@@ -1059,7 +1059,8 @@ function gfxMode() {
   }
   const m = save.gfx || 'auto'; return m === 'bal' ? 'med' : m === 'perf' ? 'fast' : m;
 }
-function lvl(k) { const m = gfxMode(); if (m === 'custom') { const q = save.opt && save.opt.q; return q && q[k] != null ? q[k] : 3; } const p = m === 'auto' ? 3 - gfxAuto : QPRE[m] || 3; return p > 0 ? p : QMIN[k]; }
+function lvl(k) { const m = gfxMode(); if (m === 'custom') { const q = save.opt && save.opt.q; return q && q[k] != null ? q[k] : 3; } if (m !== 'auto') return QPRE[m] || 3; const p = AUTOQ[gfxAuto]; return p === 0 ? QMIN[k] : k === 'res' ? Math.min(Math.floor(p), AUTOR[gfxAuto]) : p; }
+const AUTOQ = [3, 3, 2, 2, 1, 0], AUTOR = [3, 2, 2, 1, 1, 0]; // resolution gives way first, effects after that
 const OPT0 = { vm: 100, vmu: 100, vfx: 100, shk: 100, fls: 100, fps: false, lk: 100, ret: 100, stk: 100, vib: true, qv: 1, look: 'cinema', grn: 100, bars: true, tab: 'audio' };
 const O = k => { if (QSET.has(k)) return lvl(k) ? 100 : 0; const o = save.opt || (save.opt = {}); return o[k] ?? OPT0[k]; };
 function loadSave() {
@@ -2101,18 +2102,23 @@ function nova3D(B, L, a, fade) {
   const h = L / 0.78, G = ctx.globalCompositeOperation; ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(r.cv, 0, r.size - px, px, px, -h, -h, h * 2, h * 2); ctx.globalCompositeOperation = G; const q = wbGl.c; if (q.width !== 200) q.width = q.height = 200; const x = q.getContext('2d'); x.globalCompositeOperation = 'copy'; x.drawImage(r.cv, 0, r.size - px, px, px, 0, 0, 200, 200); wbGl.f = rtime; wbGl.h = h; return true;
 }
 // camera moves and exposure: works on the finished picture, just before the colour grade
-function finPost() {
-  const e = finCine(); if (e < 0) return; const B = ow.wb, m = B.k === 'm', x = W / 2 - camX, y = H / 2 - camY, z = finZoom(e), a = e - WB_DIE, fl = O('fls') / 100, own = (s, al) => { ctx.globalAlpha = al; ctx.drawImage(cv, x - x * s, y - y * s, W * s, H * s); ctx.globalAlpha = 1; };
-  ctx.save(); if (z > 1.002) own(z, 1);
-  if (a > 0 && a < 0.7 && lvl('blm') > 1) for (let i = 1; i < 5; i++) own(1 + i * 0.035 * (1 - a / 0.7), 0.3); // the picture itself smears outward with the blast
-  const dark = e < FIN.load ? 0.12 * fEase(e / FIN.load) : e < FIN.coll ? 0.12 + 0.76 * fEase((e - FIN.load) / (FIN.coll - FIN.load)) : e < WB_DIE ? 0.88 + 0.1 * clamp((e - FIN.coll) * 8, 0, 1) : 0;
-  if (dark > 0) { ctx.fillStyle = `rgba(${m ? '4,2,1' : '2,0,6'},${dark})`; ctx.fillRect(0, 0, W, H); }
+const finDark = e => e < FIN.load ? 0.12 * fEase(e / FIN.load) : e < FIN.coll ? 0.12 + 0.76 * fEase((e - FIN.load) / (FIN.coll - FIN.load)) : e < WB_DIE ? 0.88 + 0.1 * clamp((e - FIN.coll) * 8, 0, 1) : 0;
+function finLights(e) {
+  const m = ow.wb.k === 'm', x = W / 2 - camX, y = H / 2 - camY, a = e - WB_DIE, fl = O('fls') / 100;
   if (e > FIN.load + 0.45 && e < WB_DIE) { // all that is left: one point of light
     const c = clamp((e - FIN.load - 0.45) / 0.6, 0, 1), f = 0.75 + 0.25 * Math.sin(e * 46), q = m ? '255,190,120' : '180,125,255', gr = e > FIN.coll ? 1 + Math.pow((e - FIN.coll) / (WB_DIE - FIN.coll), 5) * 3 : 1; ctx.globalCompositeOperation = 'lighter'; soft(ctx, x, y, (46 + 20 * f) * U * c * gr, q, 0.5 * c * f); soft(ctx, x, y, 9 * U * c * gr, '255,248,240', c); soft(ctx, x, y, 260 * U * c * gr, q, 0.55 * c * f, 2.2 * U); ctx.globalCompositeOperation = 'source-over';
   }
   if (a > 0 && a < 1.5) { // one flash, not a strobe
     const f = a < 0.06 ? a / 0.06 : Math.exp(-(a - 0.06) * 3.6); ctx.fillStyle = `rgba(${m ? '255,240,218' : '232,218,255'},${0.96 * f * fl})`; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = 'lighter'; const s = Math.exp(-a * 1.9); soft(ctx, x, y, W * 0.95, m ? '255,205,150' : '190,150,255', 0.9 * s * (0.4 + 0.6 * fl), (10 + 26 * s) * U); soft(ctx, x, y, 430 * U, m ? '255,170,90' : '160,95,255', 0.8 * s * (0.3 + 0.7 * fl)); ctx.globalCompositeOperation = 'source-over';
   }
+}
+function finPost() {
+  const e = finCine(); if (e < 0) return; const B = ow.wb, m = B.k === 'm', x = W / 2 - camX, y = H / 2 - camY, z = finZoom(e), a = e - WB_DIE, fl = O('fls') / 100, own = (s, al) => { ctx.globalAlpha = al; ctx.drawImage(cv, x - x * s, y - y * s, W * s, H * s); ctx.globalAlpha = 1; };
+  ctx.save(); if (z > 1.002) own(z, 1);
+  if (a > 0 && a < 0.7 && lvl('blm') > 1) for (let i = 1; i < 5; i++) own(1 + i * 0.035 * (1 - a / 0.7), 0.3); // the picture itself smears outward with the blast
+  const dark = finDark(e);
+  if (dark > 0) { ctx.fillStyle = `rgba(${m ? '4,2,1' : '2,0,6'},${dark})`; ctx.fillRect(0, 0, W, H); }
+  finLights(e);
   ctx.restore();
 }
 function drawShipModel(c, sk, x, y, ang, k, t, pods) {
@@ -2465,7 +2471,7 @@ let dispScore = 0, scorePop = 0, dustPop = 0, multPop = 0, chainPop = 0, lastMul
 let secOrbs = 0, runBest = 0, bossTrail = 1, bhPulse = 0, nebOX = 0, nebOY = 0, newBestT = 0, bestFlag = false, dashFlash = 0;
 let ann = null, annQ = [], tip = null;
 let camX = 0, camY = 0, follow = false, WR = 800, edgeFlash = 0;
-let disk = [], stars = [];
+let stars = [];
 const neb = document.createElement('canvas');
 const bA = document.createElement('canvas'), bB = document.createElement('canvas'), bC = document.createElement('canvas');
 const bxA = bA.getContext('2d'), bxB = bB.getContext('2d'), bxC = bC.getContext('2d');
@@ -2525,12 +2531,55 @@ function buildStars() {
   const tints = ['rgb(255,255,255)', 'rgb(190,210,255)', 'rgb(255,230,200)', `rgb(${TH.ring})`];
   for (let i = 0; i < n; i++) stars.push({ x: rand(-0.65, 0.65) * W, y: rand(-0.65, 0.65) * H, z: rand(0.15, 1), b: rand(0.3, 1), s: rand(0.6, 1.7), c: tints[i % 4] });
 }
+// ================= THE DISK, PAINTED BY HAND (V4.86) =================
+// thousands of grains used to be thousands of draw calls. They are summed up in memory now and go to the screen as two
+// small pictures: what lies behind the hole and what passes in front of it.
+let DG = null; const dkB = { c: document.createElement('canvas') }, dkF = { c: document.createElement('canvas') };
 function buildDisk() {
-  disk = [];
-  for (let i = 0; i < Math.min(LOW ? 900 : 9999, [0, 600, 1000, 1500, 2400][lvl('prt')]); i++) {
-    const f = Math.pow(Math.random(), 1.5);
-    disk.push({ a: rand(0, TAU), f, s: rand(0.6, 1.9), h: rand(-1, 1), c: `rgb(${TH.disk[f < 0.2 ? 0 : f < 0.45 ? 1 : f < 0.75 ? 2 : 3]})` });
+  const n = Math.min(LOW ? 900 : 9999, [0, 600, 1000, 1500, 2400][lvl('prt')]), F = () => new Float32Array(n); DG = { n, a: new Float64Array(n), w: F(), f: F(), s: F(), h: F(), r: F(), g: F(), b: F() };
+  for (let i = 0; i < n; i++) { const f = Math.pow(Math.random(), 1.5), c = TH.disk[f < 0.2 ? 0 : f < 0.45 ? 1 : f < 0.75 ? 2 : 3].split(','); DG.a[i] = rand(0, TAU); DG.f[i] = f; DG.w[i] = 1.8 * Math.pow(1.55 / (1.55 + f * 3.2), 1.5); DG.s[i] = rand(0.6, 1.9); DG.h[i] = rand(-1, 1); DG.r[i] = +c[0]; DG.g[i] = +c[1]; DG.b[i] = +c[2]; }
+}
+function tickDisk(k) { const a = DG.a, w = DG.w; for (let i = 0; i < DG.n; i++) { a[i] += w[i] * k; if (a[i] > TAU) a[i] -= TAU; } }
+function dkSize(L, w, h) { if (L.w === w && L.h === h) { L.acc.fill(0); return; } L.w = L.c.width = w; L.h = L.c.height = h; L.acc = new Float32Array(w * h * 3); L.x = L.c.getContext('2d'); L.im = L.x.createImageData(w, h); }
+function dkShow(L) { const A = L.acc, D = L.im.data; for (let i = 0, o = 0, n = L.w * L.h * 4; i < n; i += 4, o += 3) { const r = A[o], g = A[o + 1], b = A[o + 2], m = r > g ? (r > b ? r : b) : g > b ? g : b; if (m < 0.5) { D[i + 3] = 0; continue; } const k = 255 / m; D[i] = r * k; D[i + 1] = g * k; D[i + 2] = b * k; D[i + 3] = m; } L.x.putImageData(L.im, 0, 0); }
+function diskPaint() {
+  const R = rh * 4.9 + 6, HB = rh * 2.4 + 5, HF = rh * 1.2 + 5, k = Math.min(DPR, 720 / (2 * R)), ps = Math.max(1, U), w = Math.ceil(R * 2 * k), G = DG; dkSize(dkB, w, Math.ceil(HB * 2 * k)); dkSize(dkF, w, Math.ceil(HF * 2 * k));
+  const wB = dkB.w, hB = dkB.h, AB = dkB.acc, hF = dkF.h, AF = dkF.acc;
+  for (let i = 0; i < G.n; i++) {
+    const an = G.a[i], sn = Math.sin(an), cs = Math.cos(an), f = G.f[i], q = rh * (1.55 + f * 3.2), s = G.s[i] * ps, sk = s * k, cr = G.r[i], cg = G.g[i], cb = G.b[i], front = sn > 0;
+    let b = (0.5 - 0.38 * cs) * (1 - f * 0.7) * 0.85; b = b < 0 ? 0 : b > 1 ? 1 : b; const R2 = rh * (1.2 + f * 1.05), R3 = rh * (1.06 + f * 0.2);
+    for (let m = 0; m < 3; m++) { // the disk itself, then its far side lensed over the top of the hole and under it
+      let x, y, sw = sk, sh = sk, al = b, A = AB, h = hB;
+      if (m === 0) { al = (0.55 - 0.42 * cs) * (1 - f * 0.55); al = al < 0 ? 0 : al > 1 ? 1 : al; x = (cs * q - s / 2 + R) * k; y = sn * q * 0.22 + G.h[i] * rh * 0.07 - s / 2; if (front) { A = AF; h = hF; y = (y + HF) * k; } else y = (y + HB) * k; sw = sk * 1.6; }
+      else if (m === 1) { x = (cs * R2 - s / 2 + R) * k; y = (sn * R2 - s / 2 + HB) * k; } else { x = (cs * R3 - s / 2 + R) * k; y = (-sn * R3 * 0.92 - s / 2 + HB) * k; sw = sh = sk * 0.8; al = b * 0.4; }
+      const x1 = x + sw, y1 = y + sh, xa = x > 0 ? x | 0 : 0, ya = y > 0 ? y | 0 : 0, xb = x1 < wB ? x1 : wB, yb = y1 < h ? y1 : h; // soft edges where a grain only partly covers a pixel
+      for (let v = ya; v < yb; v++) { const cy = ((v + 1 < y1 ? v + 1 : y1) - (v > y ? v : y)) * al; for (let u = xa; u < xb; u++) { const c = ((u + 1 < x1 ? u + 1 : x1) - (u > x ? u : x)) * cy, o = (v * wB + u) * 3; A[o] += cr * c; A[o + 1] += cg * c; A[o + 2] += cb * c; } }
+      if (front) break;
+    }
   }
+  dkShow(dkB); dkShow(dkF); dkB.R = dkF.R = R; dkB.H = HB; dkF.H = HF; dkB.k = dkF.k = k;
+}
+function diskPut(L, ga) { const a = ctx.globalAlpha; ctx.globalAlpha = ga; ctx.drawImage(L.c, CX - L.R, CY - L.H, L.w / L.k, L.h / L.k); ctx.globalAlpha = a; }
+// ================= ONLY WHAT CAN BE SEEN (V4.86) =================
+// a dashed circle, but only the part of it that crosses the screen. The dashes stay where they are on the circle
+function dashArc(x, y, R, a, b, off) {
+  const dx = camX - x, dy = camY - y, d = Math.hypot(dx, dy), h = Math.hypot(W, H) / 2 + 30; if (d + h < R || d - h > R) return; let q = Math.PI; if (d > 1) { const c = (d * d + R * R - h * h) / (2 * d * R); if (c >= 1) return; if (c > -1) q = Math.acos(c); }
+  const full = q > 3.1, s0 = full ? 0 : Math.atan2(dy, dx) - q, T = a + b; ctx.setLineDash([a, b]); ctx.lineDashOffset = (((off + s0 * R) % T) + T) % T; ctx.beginPath(); ctx.arc(x, y, R, s0, full ? TAU : s0 + q * 2); ctx.stroke(); ctx.setLineDash([]);
+}
+function tickParts(dt) {
+  const sty = gmode !== 'world', cx = CX, cy = CY, soft2 = 36 * U * U, gm = GMv, r0 = rh;
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const p = parts[i]; p.life -= dt; let dead = p.life <= 0;
+    if (!dead && p.g) { if (sty) { const dx = cx - p.x, dy = cy - p.y, r2 = dx * dx + dy * dy, r = Math.sqrt(r2) + 1e-6, a = gm * p.g / (r2 + soft2) / r * dt; p.vx += dx * a; p.vy += dy * a; if (r < r0) dead = true; } else if (gravity(p, p.g, dt) < r0) dead = true; }
+    if (dead) { parts[i] = parts[parts.length - 1]; parts.pop(); continue; }
+    const d = Math.exp(Math.log(p.drag) * dt * 60); p.vx *= d; p.vy *= d; p.x += p.vx * dt; p.y += p.vy * dt;
+  }
+}
+// screens that hide the game completely: nothing behind them needs painting. A paused game only needs a slow refresh
+const COVERS = ['modes', 'mp', 'beast', 'hangar', 'profile', 'settings', 'daily']; let coverT = 0, coverD = 0;
+function drawSkip(now) {
+  let c = 0; for (const id of COVERS) if (!$(id).classList.contains('hidden')) { c = 2; break; } if (!c && paused && gmode !== 'world') c = 1; if (!c) { coverT = 0; return false; } if (!coverT) coverT = now; if (now - coverT < 700) return false;
+  if (c === 1 && now - coverD > 120) { coverD = now; return false; } return true;
 }
 function applyTheme(n) { TH = themeFor(n); buildNebula(); buildStars(); buildDisk(); }
 
@@ -5005,7 +5054,7 @@ function profSum() { $('pSum').innerHTML = `◆ ${fmt(save.dust)} <small>${Math.
 $('pilotBtn').onclick = () => { audio(); sfx.ui(); openProfile(); };
 function renderSettings() {
   const gm = gfxMode(), nm = ['the lightest mix', 'Fast', 'Medium', 'High', 'Ultra'];
-  $('gfxNow').textContent = gm === 'auto' ? 'Auto is using ' + nm[3 - gfxAuto] + ' right now. It steps down by itself if the game starts to stutter.' : gm === 'custom' ? 'Custom: your own mix from the list below. Pick a preset to set everything at once.' : 'Everything below is set to ' + nm[QPRE[gm]] + '. Change any of them to make your own mix.';
+  $('gfxNow').textContent = gm === 'auto' ? 'Auto is using ' + nm[AUTOQ[gfxAuto]] + (AUTOQ[gfxAuto] && AUTOR[gfxAuto] < AUTOQ[gfxAuto] ? ' at a lower resolution' : '') + ' right now. It steps down by itself if the game starts to stutter.' : gm === 'custom' ? 'Custom: your own mix from the list below. Pick a preset to set everything at once.' : 'Everything below is set to ' + nm[QPRE[gm]] + '. Change any of them to make your own mix.';
   const cur = { look: save.look ? 'on' : 'off', cam: save.cam === 'fixed' ? 'fixed' : 'follow', snd: muted ? 'off' : 'on', gfx: gm, fps: O('fps') ? 'on' : 'off', clook: O('look'), bars: O('bars') ? 'on' : 'off', vib: O('vib') ? 'on' : 'off' };
   document.querySelectorAll('#settings .opts').forEach(g => {
     const k = g.dataset.set, bs = [...g.querySelectorAll('button')]; let v = cur[k]; if (k.startsWith('q:')) v = '' + lvl(k.slice(2)); if (k.startsWith('n:')) { const x = +O(k.slice(2)); v = bs.reduce((a, b) => Math.abs(b.dataset.v - x) < Math.abs(a.dataset.v - x) ? b : a).dataset.v; }
@@ -5728,10 +5777,10 @@ function owZone(me, force) {
 let gHole = null;
 function worldGravity(o, k, dt) {
   let best = 1e9; gHole = null;
-  for (const h of owHoles) {
-    if (h.big && ow.wb) continue;
-    const dx = h.x - o.x, dy = h.y - o.y, r2 = dx * dx + dy * dy;
-    if (r2 > ((h.big ? 2600 : 1300) * U) ** 2) continue;
+  const n1 = 1300 * U, n2 = 2600 * U, ox = o.x, oy = o.y;
+  for (let i = 0; i < owHoles.length; i++) {
+    const h = owHoles[i], lim = h.big ? n2 : n1, dx = h.x - ox, dy = h.y - oy; if (dx > lim || dx < -lim || dy > lim || dy < -lim || (h.big && ow.wb)) continue;
+    const r2 = dx * dx + dy * dy; if (r2 > lim * lim) continue;
     const r = Math.sqrt(r2) + 1e-6, a = GMv * h.m * k / (r2 + 36 * U * U) * (ow && ow.gs ? 2 : 1) * (h.big && ow && ow.holeIn ? clamp((performance.now() - ow.holeIn) / 2500, 0, 1) : 1);
     if (h.white) { o.vx -= dx / r * a * 1.3 * dt; o.vy -= dy / r * a * 1.3 * dt; continue; }
     o.vx += dx / r * a * dt; o.vy += dy / r * a * dt;
@@ -6575,7 +6624,7 @@ function drawHoles() {
     ctx.restore();
   }
   const SZ = owSafeR(), cd = Math.hypot(camX, camY);
-  if (Math.abs(cd - SZ) < Math.hypot(W, H)) { ctx.save(); ctx.strokeStyle = 'rgba(143,255,214,0.22)'; ctx.lineWidth = 2 * Math.max(1, U); ctx.setLineDash([14 * U, 12 * U]); ctx.lineDashOffset = time * 20 * U; ctx.beginPath(); ctx.arc(0, 0, SZ, 0, TAU); ctx.stroke(); ctx.setLineDash([]); ctx.restore(); }
+  if (Math.abs(cd - SZ) < Math.hypot(W, H)) { ctx.save(); ctx.strokeStyle = 'rgba(143,255,214,0.22)'; ctx.lineWidth = 2 * Math.max(1, U); dashArc(0, 0, SZ, 14 * U, 12 * U, time * 20 * U); ctx.restore(); }
   drawWorldEdge();
 }
 // protective aura while picking an ability (and 2s after)
@@ -7371,6 +7420,211 @@ addEventListener('blur', () => { if (mode === 'play') setPause(true); mdown = fa
 addEventListener('resize', () => { resize(); if (!$('roadmap').classList.contains('hidden')) { renderMap(); requestAnimationFrame(() => mapGo(mapFocus || save.sel, false)); } });
 
 // ================= UPDATE =================
+function tickMissiles(dt, TG) {
+  // ---- missiles ----
+  for (let i = missiles.length - 1; i >= 0; i--) {
+    const m = missiles[i]; if (!m) continue;
+    const r = gravity(m, 0.25, dt);
+    if (!m.tgt || m.tgt.dead) m.tgt = nearestTo(m, TG, 900 * U);
+    const sp0 = Math.hypot(m.vx, m.vy), cur = Math.atan2(m.vy, m.vx);
+    let na = cur;
+    if (m.tgt) { let df = Math.atan2(m.tgt.y - m.y, m.tgt.x - m.x) - cur; df = Math.atan2(Math.sin(df), Math.cos(df)); na = cur + clamp(df, -5.5 * dt, 5.5 * dt); }
+    const sp = Math.min(580 * U, sp0 + 900 * U * dt);
+    m.vx = Math.cos(na) * sp; m.vy = Math.sin(na) * sp;
+    m.x += m.vx * dt; m.y += m.vy * dt; m.life -= dt;
+    if (Math.random() < 0.3) part(m.x, m.y, -m.vx * 0.2 + rand(-30, 30) * U, -m.vy * 0.2 + rand(-30, 30) * U, 0.4, '255,170,90', 1.3 * Math.max(1, U), 0.1, 0.94);
+    if (r < rh || outOfWorld(m, 80)) { missiles.splice(i, 1); continue; }
+    let hitT = null;
+    for (const o of TG) { if (o.dead) continue; if (dist2(o, m) < (o.R + 5 * U) ** 2) { hitT = o; break; } }
+    if (hitT || m.life <= 0) { explodeMissile(m, hitT); missiles.splice(i, 1); }
+  }
+
+}
+function tickBullets(dt, TG) {
+  // ---- player bullets ----
+  const bst = BS().style;
+  for (let i = bullets.length - 1; i >= 0; i--) {
+    const b = bullets[i]; if (!b) continue;
+    const r = gravity(b, 0.55, dt);
+    if (b.hom) {
+      const tg = nearestTo(b, TG, 240 * U);
+      if (tg) {
+        const sp = Math.hypot(b.vx, b.vy), cur = Math.atan2(b.vy, b.vx);
+        let df = Math.atan2(tg.y - b.y, tg.x - b.x) - cur; df = Math.atan2(Math.sin(df), Math.cos(df));
+        if (Math.abs(df) < 0.9) { const na = cur + clamp(df, -b.hom * dt, b.hom * dt); b.vx = Math.cos(na) * sp; b.vy = Math.sin(na) * sp; }
+      }
+    }
+    b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+    if (BPX[bst] && Math.random() < (LOW ? 0.18 : 0.35)) {
+      const L = BPX[bst], pc = bst === 'rainbow' ? rainbow(rand(0, 360)) : bst === 'aorb' || dyn(BS().col) ? rgbOf(BS().col, rand(0, 200)) : L[Math.random() * L.length | 0];
+      part(b.x, b.y, rand(-30, 30) * U - b.vx * 0.05, rand(-30, 30) * U - b.vy * 0.05, rand(0.2, bst === 'cloud' ? 0.8 : 0.45), pc, (bst === 'cloud' ? rand(5, 8) : 1.8) * Math.max(1, U), 0.1, 0.93);
+    }
+    if (r < rh) { bullets.splice(i, 1); burst(b.x, b.y, 3, (gmode === 'world' && gHole ? holeTheme(gHole) : TH).glow[0], 40, 0.3, 2); continue; }
+    if (b.life <= 0 || outOfWorld(b, 40)) { bullets.splice(i, 1); continue; }
+    for (const o of TG) {
+      if (o.dead || (b.hits && b.hits.includes(o))) continue;
+      const rr_ = o.R + (o.size ? 0 : 3 * U);
+      if (dist2(o, b) < rr_ * rr_) {
+        if (o.kind === 'warden') { let da = Math.atan2(b.y - o.y, b.x - o.x) - o.ang; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) < 1.15) { burst(b.x, b.y, 6, DK.warden.c, 140, 0.3, 1.8); bullets.splice(i, 1); break; } }
+        if (o === boss && boss.def.shield) { const ba = Math.atan2(b.y - o.y, b.x - o.x); let blocked = false; for (let k = 0; k < boss.def.shield; k++) { let da = ba - (boss.sh + k * TAU / boss.def.shield); da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) < 0.6) blocked = true; } if (blocked) { burst(b.x, b.y, 6, TH.boss, 140, 0.3, 1.8); bullets.splice(i, 1); break; } }
+        if (o.wb) swarmHit(b.x, b.y, 0.75);
+        burst(b.x, b.y, 5, o === boss ? TH.boss : o.kind ? '255,150,170' : '230,210,255', 120, 0.35, 1.6); sfx.hit();
+        if (o.size && !o.dead) { o.vx += b.vx * 0.012; o.vy += b.vy * 0.012; }
+        hitV = [b.vx, b.vy, rtime]; hitObj(o, b.dmg);
+        if (b.pierce > 0) { b.pierce--; (b.hits || (b.hits = [])).push(o); }
+        else { bullets.splice(i, 1); break; }
+      }
+    }
+  }
+
+}
+function tickFoeShots(edt) {
+  // ---- enemy bullets ----
+  for (let i = ebullets.length - 1; i >= 0; i--) {
+    const b = ebullets[i]; if (!b) continue;
+    const r = gravity(b, b.k, edt);
+    b.x += b.vx * edt; b.y += b.vy * edt; b.life -= edt;
+    if (r < rh || b.life <= 0 || outOfWorld(b, 60)) { ebullets.splice(i, 1); continue; }
+    if (ship && pw.defl > 0) { const dd = Math.hypot(b.x - ship.x, b.y - ship.y); if (dd < 44 * U + b.R && dd > 20 * U) { const ba = Math.atan2(b.y - ship.y, b.x - ship.x); for (let k = 0; k < 3; k++) { let da = ba - (defA + k * TAU / 3); da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) < 0.65) { burst(b.x, b.y, 6, PICK.defl.c, 120, 0.3, 1.8); ebullets.splice(i, 1); b.gone = true; break; } } if (b.gone) continue; } }
+    if (ship && ship.inv <= 0 && dist2(b, ship) < (8 * U + b.R) ** 2) { ebullets.splice(i, 1); hurt(); continue; }
+    if (ship && !b.gz && ship.inv <= 0) { const q = Math.sqrt(dist2(b, ship)); if (q < 90 * U) { if (q < (b.gd || 1e9)) b.gd = q; else { b.gz = 1; if (b.gd < 27 * U + b.R) graze(b); } } }
+  }
+
+}
+function tickAsts(dt, edt) {
+  // ---- asteroids ----
+  for (let i = asts.length - 1; i >= 0; i--) {
+    const a = asts[i]; if (!a) continue;
+    if (!a) continue;
+    const r = gravity(a, 1, edt);
+    if (follow && gmode !== 'world' && ship && !onScreen(a)) {
+      // off-screen asteroids drift toward the player so the big arena stays dangerous
+      const dx = ship.x - a.x, dy = ship.y - a.y, d = Math.hypot(dx, dy) || 1, vt = (a.vx * dx + a.vy * dy) / d;
+      if (vt < 120 * U) { a.vx += dx / d * 75 * U * edt; a.vy += dy / d * 75 * U * edt; }
+    }
+    if (follow && gmode !== 'world') {
+      // near the arena wall: bleed off sliding speed and steer back in, so rocks never ride the border
+      const ex = a.x - CX, ey = a.y - CY, er = Math.hypot(ex, ey) || 1;
+      if (er > WR * 0.82) {
+        const nx = ex / er, ny = ey / er, vn = a.vx * nx + a.vy * ny, tvx = a.vx - vn * nx, tvy = a.vy - vn * ny, k = 1 - Math.pow(0.3, edt);
+        a.vx -= tvx * k; a.vy -= tvy * k;
+        const tx = ship ? ship.x : CX, ty = ship ? ship.y : CY, td = Math.hypot(tx - a.x, ty - a.y) || 1, push = (er > WR * 0.93 ? 260 : 130) * U;
+        a.vx += (tx - a.x) / td * push * edt; a.vy += (ty - a.y) / td * push * edt;
+      }
+    }
+    a.x += a.vx * edt; a.y += a.vy * edt; a.rot += a.vr * edt; if (a.hit > 0) a.hit -= dt;
+    if (bound(a, a.R, 0.8)) { const ex = a.x - CX, ey = a.y - CY, er = Math.hypot(ex, ey) || 1; a.vx -= ex / er * 60 * U; a.vy -= ey / er * 60 * U; }
+    if (r < rh + a.R * 0.3) {
+      swallow(a, 0.014 * a.size); asts.splice(i, 1);
+      // story / endless: the hole doesn't clear waves for you - the rock comes back (it still spits a little stardust)
+      if (gmode !== 'world' && !tut && wave > 0 && !boss) { const sz = a.size; queue.push({ t: rand(1.2, 2.4), u: astUnits(a), f: () => spawnOrbital(sz) }); }
+      continue;
+    }
+    if (ship && ship.inv <= 0 && dist2(a, ship) < (a.R + 8 * U) ** 2) {
+      hurt();
+      if (!a.dead) { a.hp -= 2; if (a.hp <= 0) { const j = asts.indexOf(a); if (j >= 0) breakAst(j, false); } }
+    }
+  }
+
+}
+function tickDrones(dt, edt, dR) {
+  // ---- drones / seekers ----
+  for (let i = drones.length - 1; i >= 0; i--) {
+    const d = drones[i]; if (!d) continue;
+    if (!d) continue;
+    if (d.kind === 'lumen' || d.kind === 'umbra') { wbDroneStep(d, edt); continue; }
+    const r = gravity(d, 1, edt);
+    let TS = gmode === 'world' ? owTarget(d) : ship;
+    if (d.mini && (!TS || Math.hypot(TS.x - d.x, TS.y - d.y) > 1100 * U || Math.hypot(d.x - d.ax, d.y - d.ay) > 1600 * U)) { TS = { x: d.ax + Math.cos(time * 0.3 + d.ph) * 220 * U, y: d.ay + Math.sin(time * 0.3 + d.ph) * 220 * U, vx: 0, vy: 0 }; d.cd = Math.max(d.cd, 0.6); if (d.st !== 'move' && d.st !== 'rest') { d.st = 'move'; d.stT = 0; } }
+    const tx = TS ? TS.x : CX + Math.cos(time * 0.5 + d.ph) * MIN * 0.4;
+    const ty = TS ? TS.y : CY + Math.sin(time * 0.5 + d.ph) * MIN * 0.4;
+    const dx = tx - d.x, dy = ty - d.y, dl = Math.hypot(dx, dy) || 1;
+    const kd = d.kind, sk = kd === 'seeker', ln = kd === 'lancer', chg = kd === 'charger';
+    const kp = KP[kd];
+    const want = sk ? 1 : ln ? (dl > 440 * U ? 1 : dl < 320 * U ? -1 : 0) : chg ? (dl > 270 * U ? 1 : -0.5) : kp ? (dl > kp.keep * 1.15 * U ? 1 : dl < kp.keep * 0.85 * U ? -0.7 : 0) : dl > 170 * U ? 1 : -0.6;
+    const th = (sk ? 600 : ln ? 300 : chg ? 380 : kp ? kp.th : 330) * U;
+    let ax = dx / dl * want * th, ay = dy / dl * want * th;
+    if (!sk) { const sf = ln ? 170 : 140; ax += -dy / dl * sf * U * Math.sin(time * (ln ? 0.7 : 1.3) + d.ph); ay += dx / dl * sf * U * Math.sin(time * (ln ? 0.7 : 1.3) + d.ph); }
+    const locked = d.st === 'aim' || d.st === 'fire' || d.st === 'wind' || d.st === 'dash' || d.st === 'fade';
+    if (locked) { ax = 0; ay = 0; }
+    const avoid = sk ? rh * 3.2 : Math.max(dR * 0.8, rh * 5);
+    const hx = gmode === 'world' && gHole ? gHole.x : CX, hy = gmode === 'world' && gHole ? gHole.y : CY, hr = Math.hypot(d.x - hx, d.y - hy) || 1;
+    if (r < avoid) { ax += (d.x - hx) / hr * 700 * U; ay += (d.y - hy) / hr * 700 * U; }
+    if (gmode === 'world') { bound(d, d.R, 0.5); if (ow && (d.kind !== 'drone' || d.mini)) { const zr = Math.hypot(d.x, d.y) || 1; if (zr < owSafeR() + 40 * U) { ax += d.x / zr * 1100 * U; ay += d.y / zr * 1100 * U; } } }
+    else if (follow) { if (r > WR * 0.9) { ax -= (d.x - CX) / r * 500 * U; ay -= (d.y - CY) / r * 500 * U; } }
+    else { if (d.x < 0) ax += 400 * U; if (d.x > W) ax -= 400 * U; if (d.y < 0) ay += 400 * U; if (d.y > H) ay -= 400 * U; }
+    d.vx += ax * edt; d.vy += ay * edt;
+    if (d.st === 'dash') { d.vx = Math.cos(d.la) * 980 * U; d.vy = Math.sin(d.la) * 980 * U; }
+    else if (locked) { const dm = Math.pow(0.02, edt); d.vx *= dm; d.vy *= dm; }
+    else { const sp = Math.hypot(d.vx, d.vy), cap = (sk ? 430 : ln ? 230 : chg ? 290 : kp ? kp.cap : 300) * U; if (sp > cap) { d.vx *= cap / sp; d.vy *= cap / sp; } }
+    d.x += d.vx * edt; d.y += d.vy * edt;
+    d.ang = (ln && (d.st === 'aim' || d.st === 'fire')) || (chg && d.st !== 'move') ? d.la : Math.atan2(dy, dx);
+    if (d.hit > 0) d.hit -= dt;
+    d.cd -= edt;
+    if (ln) {
+      d.stT -= edt;
+      if (d.st === 'move' && TS && d.cd <= 0 && dl < 760 * U && onS(d, TS)) { d.st = 'aim'; d.stT = 1.15; d.la = Math.atan2(dy, dx); tone(300, 1.1, 'sine', 0.035, 900); }
+      else if (d.st === 'aim') {
+        if (TS && d.stT > 0.45) { const ta = Math.atan2(TS.y - d.y, TS.x - d.x); let da = ta - d.la; da = Math.atan2(Math.sin(da), Math.cos(da)); d.la += da * Math.min(1, edt * 6); }
+        if (d.stT <= 0) { d.st = 'fire'; d.stT = 0.3; shake = Math.min(25, shake + 5); tone(140, 0.35, 'sawtooth', 0.09, 60); flash = Math.max(flash, 0.12); flashCol = DK.lancer.c; }
+      } else if (d.st === 'fire') {
+        if (ship && ship.inv <= 0) {
+          const ux = Math.cos(d.la), uy = Math.sin(d.la), rx = ship.x - d.x, ry = ship.y - d.y, along = rx * ux + ry * uy;
+          if (along > 0 && along < 1700 * U && Math.abs(rx * uy - ry * ux) < 11 * U) hurt();
+        }
+        if (d.stT <= 0) { d.st = 'move'; d.cd = rand(2.6, 3.8) / Math.sqrt(EB()); }
+      }
+    } else if (chg) {
+      d.stT -= edt;
+      if (d.st === 'move' && TS && d.cd <= 0 && dl < 420 * U && onS(d, TS)) { d.st = 'wind'; d.stT = 0.7; d.la = Math.atan2(dy, dx); tone(180, 0.7, 'square', 0.03, 420); }
+      else if (d.st === 'wind') {
+        if (TS && d.stT > 0.18) d.la = Math.atan2(TS.y - d.y, TS.x - d.x);
+        if (d.stT <= 0) { d.st = 'dash'; d.stT = 0.5; tone(520, 0.25, 'sawtooth', 0.05, 120); ring(d.x, d.y, 40, DK.charger.c, 0.3, 2); }
+      } else if (d.st === 'dash') {
+        if (Math.random() < 0.9) part(d.x, d.y, -d.vx * 0.15, -d.vy * 0.15, 0.35, DK.charger.c, 2.4 * Math.max(1, U), 0, 0.9);
+        if (d.stT <= 0) { d.st = 'rest'; d.stT = 0.8; }
+      } else if (d.st === 'rest' && d.stT <= 0) { d.st = 'move'; d.cd = rand(1.8, 2.8); }
+    }
+    else if (kp && TS) {
+      const eb = EB(), aimA = Math.atan2(dy, dx);
+      if (kd === 'bomber' && d.cd <= 0) { d.cd = rand(2.0, 2.8) / Math.sqrt(eb); eShot(d.x, d.y, -d.vx * 0.15, -d.vy * 0.15, 9, 0.5, 7 * U, '255,60,60', true); }
+      else if (kd === 'splitter' && d.cd <= 0 && dl < 620 * U && onS(d, TS)) { d.cd = rand(1.6, 2.6); eShot(d.x, d.y, Math.cos(aimA) * 270 * U * eb, Math.sin(aimA) * 270 * U * eb, 4, 0.4, 4 * U, DK.splitter.c); sfx.eshot(); }
+      else if (kd === 'warden' && d.cd <= 0 && dl < 650 * U && onS(d, TS)) { d.cd = rand(1.9, 2.5); for (const da of [-0.08, 0.08]) eShot(d.x, d.y, Math.cos(aimA + da) * 260 * U * eb, Math.sin(aimA + da) * 260 * U * eb, 4, 0.4, 4 * U, DK.warden.c); sfx.eshot(); }
+      else if (kd === 'gunship' && d.cd <= 0 && dl < 720 * U && onS(d, TS)) { d.cd = rand(2.4, 3.0); for (let k = -2; k <= 2; k++) eShot(d.x, d.y, Math.cos(aimA + k * 0.16) * 290 * U * eb, Math.sin(aimA + k * 0.16) * 290 * U * eb, 4, 0.4, 4.5 * U, DK.gunship.c); sfx.eshot(); }
+      else if (kd === 'carrier' && d.cd <= 0 && onS(d, TS)) { d.cd = 4.6; if (drones.length < 14 && !(mp && !mp.host)) for (let k = 0; k < 2; k++) { const s2 = droneObj(d.x + rand(-14, 14) * U, d.y + rand(-14, 14) * U, 'seeker'); s2.extra = true; drones.push(s2); } ring(d.x, d.y, 50, DK.carrier.c, 0.4, 2); }
+      else if (kd === 'phantom') {
+        d.stT -= edt;
+        if (d.st === 'move' && d.cd <= 0) { d.st = 'fade'; d.stT = 0.6; tone(700, 0.5, 'sine', 0.03, 200); }
+        else if (d.st === 'fade' && d.stT <= 0) {
+          const a = rand(0, TAU), tx2 = TS.x + Math.cos(a) * 230 * U, ty2 = TS.y + Math.sin(a) * 230 * U;
+          burst(d.x, d.y, 14, DK.phantom.c, 120, 0.4, 2);
+          d.x = tx2; d.y = ty2; d.vx = 0; d.vy = 0; d.st = 'move'; d.cd = rand(3.2, 4.4);
+          const o = { x: d.x, y: d.y }; bound(o, 30 * U, 0); d.x = o.x; d.y = o.y;
+          ring(d.x, d.y, 60, DK.phantom.c, 0.4, 3);
+          for (let k = 0; k < 8; k++) { const a2 = k / 8 * TAU + rand(0, 0.4); eShot(d.x, d.y, Math.cos(a2) * 190 * U * eb, Math.sin(a2) * 190 * U * eb, 4, 0.4, 4 * U, DK.phantom.c); }
+          sfx.eshot();
+        }
+      }
+    }
+    if (kd === 'drone' && TS && d.cd <= 0 && dl < 650 * U && onS(d, TS)) {
+      d.cd = rand(1.4, 2.6);
+      const s = 320 * U * EB(), t = dl / s, px = TS.x + TS.vx * t * 0.6, py = TS.y + TS.vy * t * 0.6, a = Math.atan2(py - d.y, px - d.x);
+      eShot(d.x, d.y, Math.cos(a) * s, Math.sin(a) * s, 4, 0.4, 4 * U, '255,80,120');
+      sfx.eshot();
+    }
+    if (r < rh) { swallow(d, 0.03); drones.splice(i, 1); mpGone(d); if (gmode !== 'world' && !tut && !d.extra && wave > 0) spawnKind(d.kind, rand(1.5, 2.5)); continue; }
+    if (ship && ship.inv <= 0 && dist2(d, ship) < (d.R + 9 * U) ** 2) { hurt(); if (!d.mini) { killDrone(i, false); continue; } if (ship) { const a = Math.atan2(ship.y - d.y, ship.x - d.x); ship.vx = Math.cos(a) * 420 * U; ship.vy = Math.sin(a) * 420 * U; } }
+    if (Math.random() < 0.5) part(d.x - Math.cos(d.ang) * 10 * U, d.y - Math.sin(d.ang) * 10 * U, -Math.cos(d.ang) * 80 * U, -Math.sin(d.ang) * 80 * U, 0.25, dCol(d), 1.8 * Math.max(1, U), 0.2, 0.95);
+  }
+
+}
+function tickStars(dt, svx, svy) {
+    for (const s of stars) {
+      s.x -= ((follow ? 0 : svx * 0.04) + 5) * s.z * dt; s.y -= ((follow ? 0 : svy * 0.04) + 1.5) * s.z * dt;
+      if (s.x < -0.65 * W) s.x += 1.3 * W; else if (s.x > 0.65 * W) s.x -= 1.3 * W;
+      if (s.y < -0.65 * H) s.y += 1.3 * H; else if (s.y > 0.65 * H) s.y -= 1.3 * H;
+    }
+}
 function update(dt, rdt) {
   time += dt;
   surgeK = lerp(surgeK, surge > 0 ? 2.3 : 1, Math.min(1, dt * 3));
@@ -7391,7 +7645,7 @@ function update(dt, rdt) {
     else { surgeT -= dt; if (surgeT <= 0) { surgeWarn = 2.4; announce('Gravity surge', { sub: 'Stronger pull  ·  double points', col: TH.danger, dur: 2.4, now: true }); [880, 660, 880, 660].forEach((f, i) => setTimeout(() => tone(f, 0.18, 'square', 0.04), i * 220)); } }
   }
 
-  for (const p of disk) { const r = rh * (1.55 + p.f * 3.2); p.a += 1.8 * surgeK * Math.pow(rh * 1.55 / r, 1.5) * dt; }
+  if (gmode !== 'world' || mode !== 'play') tickDisk(surgeK * dt); // no disk to turn in the open galaxy
 
   if (mode === 'warp') {
     warpT += rdt;
@@ -7409,11 +7663,7 @@ function update(dt, rdt) {
     if (warpT > 1.8) startSector();
   } else {
     const svx = ship ? ship.vx : 0, svy = ship ? ship.vy : 0;
-    for (const s of stars) {
-      s.x -= ((follow ? 0 : svx * 0.04) + 5) * s.z * dt; s.y -= ((follow ? 0 : svy * 0.04) + 1.5) * s.z * dt;
-      if (s.x < -0.65 * W) s.x += 1.3 * W; else if (s.x > 0.65 * W) s.x -= 1.3 * W;
-      if (s.y < -0.65 * H) s.y += 1.3 * H; else if (s.y > 0.65 * H) s.y -= 1.3 * H;
-    }
+    tickStars(dt, svx, svy);
   }
 
   for (let i = queue.length - 1; i >= 0; i--) { queue[i].t -= dt; if (queue[i].t <= 0) { const q = queue[i]; queue.splice(i, 1); q.f(); } }
@@ -7564,194 +7814,11 @@ function update(dt, rdt) {
   }
   beamSound(!!beamPath && !paused);
 
-  // ---- missiles ----
-  for (let i = missiles.length - 1; i >= 0; i--) {
-    const m = missiles[i]; if (!m) continue;
-    const r = gravity(m, 0.25, dt);
-    if (!m.tgt || m.tgt.dead) m.tgt = nearestTo(m, TG, 900 * U);
-    const sp0 = Math.hypot(m.vx, m.vy), cur = Math.atan2(m.vy, m.vx);
-    let na = cur;
-    if (m.tgt) { let df = Math.atan2(m.tgt.y - m.y, m.tgt.x - m.x) - cur; df = Math.atan2(Math.sin(df), Math.cos(df)); na = cur + clamp(df, -5.5 * dt, 5.5 * dt); }
-    const sp = Math.min(580 * U, sp0 + 900 * U * dt);
-    m.vx = Math.cos(na) * sp; m.vy = Math.sin(na) * sp;
-    m.x += m.vx * dt; m.y += m.vy * dt; m.life -= dt;
-    if (Math.random() < 0.3) part(m.x, m.y, -m.vx * 0.2 + rand(-30, 30) * U, -m.vy * 0.2 + rand(-30, 30) * U, 0.4, '255,170,90', 1.3 * Math.max(1, U), 0.1, 0.94);
-    if (r < rh || outOfWorld(m, 80)) { missiles.splice(i, 1); continue; }
-    let hitT = null;
-    for (const o of TG) { if (o.dead) continue; if (dist2(o, m) < (o.R + 5 * U) ** 2) { hitT = o; break; } }
-    if (hitT || m.life <= 0) { explodeMissile(m, hitT); missiles.splice(i, 1); }
-  }
-
-  // ---- player bullets ----
-  const bst = BS().style;
-  for (let i = bullets.length - 1; i >= 0; i--) {
-    const b = bullets[i]; if (!b) continue;
-    const r = gravity(b, 0.55, dt);
-    if (b.hom) {
-      const tg = nearestTo(b, TG, 240 * U);
-      if (tg) {
-        const sp = Math.hypot(b.vx, b.vy), cur = Math.atan2(b.vy, b.vx);
-        let df = Math.atan2(tg.y - b.y, tg.x - b.x) - cur; df = Math.atan2(Math.sin(df), Math.cos(df));
-        if (Math.abs(df) < 0.9) { const na = cur + clamp(df, -b.hom * dt, b.hom * dt); b.vx = Math.cos(na) * sp; b.vy = Math.sin(na) * sp; }
-      }
-    }
-    b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
-    if (BPX[bst] && Math.random() < (LOW ? 0.18 : 0.35)) {
-      const L = BPX[bst], pc = bst === 'rainbow' ? rainbow(rand(0, 360)) : bst === 'aorb' || dyn(BS().col) ? rgbOf(BS().col, rand(0, 200)) : L[Math.random() * L.length | 0];
-      part(b.x, b.y, rand(-30, 30) * U - b.vx * 0.05, rand(-30, 30) * U - b.vy * 0.05, rand(0.2, bst === 'cloud' ? 0.8 : 0.45), pc, (bst === 'cloud' ? rand(5, 8) : 1.8) * Math.max(1, U), 0.1, 0.93);
-    }
-    if (r < rh) { bullets.splice(i, 1); burst(b.x, b.y, 3, (gmode === 'world' && gHole ? holeTheme(gHole) : TH).glow[0], 40, 0.3, 2); continue; }
-    if (b.life <= 0 || outOfWorld(b, 40)) { bullets.splice(i, 1); continue; }
-    for (const o of TG) {
-      if (o.dead || (b.hits && b.hits.includes(o))) continue;
-      const rr_ = o.R + (o.size ? 0 : 3 * U);
-      if (dist2(o, b) < rr_ * rr_) {
-        if (o.kind === 'warden') { let da = Math.atan2(b.y - o.y, b.x - o.x) - o.ang; da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) < 1.15) { burst(b.x, b.y, 6, DK.warden.c, 140, 0.3, 1.8); bullets.splice(i, 1); break; } }
-        if (o === boss && boss.def.shield) { const ba = Math.atan2(b.y - o.y, b.x - o.x); let blocked = false; for (let k = 0; k < boss.def.shield; k++) { let da = ba - (boss.sh + k * TAU / boss.def.shield); da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) < 0.6) blocked = true; } if (blocked) { burst(b.x, b.y, 6, TH.boss, 140, 0.3, 1.8); bullets.splice(i, 1); break; } }
-        if (o.wb) swarmHit(b.x, b.y, 0.75);
-        burst(b.x, b.y, 5, o === boss ? TH.boss : o.kind ? '255,150,170' : '230,210,255', 120, 0.35, 1.6); sfx.hit();
-        if (o.size && !o.dead) { o.vx += b.vx * 0.012; o.vy += b.vy * 0.012; }
-        hitV = [b.vx, b.vy, rtime]; hitObj(o, b.dmg);
-        if (b.pierce > 0) { b.pierce--; (b.hits || (b.hits = [])).push(o); }
-        else { bullets.splice(i, 1); break; }
-      }
-    }
-  }
-
-  // ---- enemy bullets ----
-  for (let i = ebullets.length - 1; i >= 0; i--) {
-    const b = ebullets[i]; if (!b) continue;
-    const r = gravity(b, b.k, edt);
-    b.x += b.vx * edt; b.y += b.vy * edt; b.life -= edt;
-    if (r < rh || b.life <= 0 || outOfWorld(b, 60)) { ebullets.splice(i, 1); continue; }
-    if (ship && pw.defl > 0) { const dd = Math.hypot(b.x - ship.x, b.y - ship.y); if (dd < 44 * U + b.R && dd > 20 * U) { const ba = Math.atan2(b.y - ship.y, b.x - ship.x); for (let k = 0; k < 3; k++) { let da = ba - (defA + k * TAU / 3); da = Math.atan2(Math.sin(da), Math.cos(da)); if (Math.abs(da) < 0.65) { burst(b.x, b.y, 6, PICK.defl.c, 120, 0.3, 1.8); ebullets.splice(i, 1); b.gone = true; break; } } if (b.gone) continue; } }
-    if (ship && ship.inv <= 0 && dist2(b, ship) < (8 * U + b.R) ** 2) { ebullets.splice(i, 1); hurt(); continue; }
-    if (ship && !b.gz && ship.inv <= 0) { const q = Math.sqrt(dist2(b, ship)); if (q < 90 * U) { if (q < (b.gd || 1e9)) b.gd = q; else { b.gz = 1; if (b.gd < 27 * U + b.R) graze(b); } } }
-  }
-
-  // ---- asteroids ----
-  for (let i = asts.length - 1; i >= 0; i--) {
-    const a = asts[i]; if (!a) continue;
-    if (!a) continue;
-    const r = gravity(a, 1, edt);
-    if (follow && gmode !== 'world' && ship && !onScreen(a)) {
-      // off-screen asteroids drift toward the player so the big arena stays dangerous
-      const dx = ship.x - a.x, dy = ship.y - a.y, d = Math.hypot(dx, dy) || 1, vt = (a.vx * dx + a.vy * dy) / d;
-      if (vt < 120 * U) { a.vx += dx / d * 75 * U * edt; a.vy += dy / d * 75 * U * edt; }
-    }
-    if (follow && gmode !== 'world') {
-      // near the arena wall: bleed off sliding speed and steer back in, so rocks never ride the border
-      const ex = a.x - CX, ey = a.y - CY, er = Math.hypot(ex, ey) || 1;
-      if (er > WR * 0.82) {
-        const nx = ex / er, ny = ey / er, vn = a.vx * nx + a.vy * ny, tvx = a.vx - vn * nx, tvy = a.vy - vn * ny, k = 1 - Math.pow(0.3, edt);
-        a.vx -= tvx * k; a.vy -= tvy * k;
-        const tx = ship ? ship.x : CX, ty = ship ? ship.y : CY, td = Math.hypot(tx - a.x, ty - a.y) || 1, push = (er > WR * 0.93 ? 260 : 130) * U;
-        a.vx += (tx - a.x) / td * push * edt; a.vy += (ty - a.y) / td * push * edt;
-      }
-    }
-    a.x += a.vx * edt; a.y += a.vy * edt; a.rot += a.vr * edt; if (a.hit > 0) a.hit -= dt;
-    if (bound(a, a.R, 0.8)) { const ex = a.x - CX, ey = a.y - CY, er = Math.hypot(ex, ey) || 1; a.vx -= ex / er * 60 * U; a.vy -= ey / er * 60 * U; }
-    if (r < rh + a.R * 0.3) {
-      swallow(a, 0.014 * a.size); asts.splice(i, 1);
-      // story / endless: the hole doesn't clear waves for you - the rock comes back (it still spits a little stardust)
-      if (gmode !== 'world' && !tut && wave > 0 && !boss) { const sz = a.size; queue.push({ t: rand(1.2, 2.4), u: astUnits(a), f: () => spawnOrbital(sz) }); }
-      continue;
-    }
-    if (ship && ship.inv <= 0 && dist2(a, ship) < (a.R + 8 * U) ** 2) {
-      hurt();
-      if (!a.dead) { a.hp -= 2; if (a.hp <= 0) { const j = asts.indexOf(a); if (j >= 0) breakAst(j, false); } }
-    }
-  }
-
-  // ---- drones / seekers ----
-  for (let i = drones.length - 1; i >= 0; i--) {
-    const d = drones[i]; if (!d) continue;
-    if (!d) continue;
-    if (d.kind === 'lumen' || d.kind === 'umbra') { wbDroneStep(d, edt); continue; }
-    const r = gravity(d, 1, edt);
-    let TS = gmode === 'world' ? owTarget(d) : ship;
-    if (d.mini && (!TS || Math.hypot(TS.x - d.x, TS.y - d.y) > 1100 * U || Math.hypot(d.x - d.ax, d.y - d.ay) > 1600 * U)) { TS = { x: d.ax + Math.cos(time * 0.3 + d.ph) * 220 * U, y: d.ay + Math.sin(time * 0.3 + d.ph) * 220 * U, vx: 0, vy: 0 }; d.cd = Math.max(d.cd, 0.6); if (d.st !== 'move' && d.st !== 'rest') { d.st = 'move'; d.stT = 0; } }
-    const tx = TS ? TS.x : CX + Math.cos(time * 0.5 + d.ph) * MIN * 0.4;
-    const ty = TS ? TS.y : CY + Math.sin(time * 0.5 + d.ph) * MIN * 0.4;
-    const dx = tx - d.x, dy = ty - d.y, dl = Math.hypot(dx, dy) || 1;
-    const kd = d.kind, sk = kd === 'seeker', ln = kd === 'lancer', chg = kd === 'charger';
-    const kp = KP[kd];
-    const want = sk ? 1 : ln ? (dl > 440 * U ? 1 : dl < 320 * U ? -1 : 0) : chg ? (dl > 270 * U ? 1 : -0.5) : kp ? (dl > kp.keep * 1.15 * U ? 1 : dl < kp.keep * 0.85 * U ? -0.7 : 0) : dl > 170 * U ? 1 : -0.6;
-    const th = (sk ? 600 : ln ? 300 : chg ? 380 : kp ? kp.th : 330) * U;
-    let ax = dx / dl * want * th, ay = dy / dl * want * th;
-    if (!sk) { const sf = ln ? 170 : 140; ax += -dy / dl * sf * U * Math.sin(time * (ln ? 0.7 : 1.3) + d.ph); ay += dx / dl * sf * U * Math.sin(time * (ln ? 0.7 : 1.3) + d.ph); }
-    const locked = d.st === 'aim' || d.st === 'fire' || d.st === 'wind' || d.st === 'dash' || d.st === 'fade';
-    if (locked) { ax = 0; ay = 0; }
-    const avoid = sk ? rh * 3.2 : Math.max(dR * 0.8, rh * 5);
-    const hx = gmode === 'world' && gHole ? gHole.x : CX, hy = gmode === 'world' && gHole ? gHole.y : CY, hr = Math.hypot(d.x - hx, d.y - hy) || 1;
-    if (r < avoid) { ax += (d.x - hx) / hr * 700 * U; ay += (d.y - hy) / hr * 700 * U; }
-    if (gmode === 'world') { bound(d, d.R, 0.5); if (ow && (d.kind !== 'drone' || d.mini)) { const zr = Math.hypot(d.x, d.y) || 1; if (zr < owSafeR() + 40 * U) { ax += d.x / zr * 1100 * U; ay += d.y / zr * 1100 * U; } } }
-    else if (follow) { if (r > WR * 0.9) { ax -= (d.x - CX) / r * 500 * U; ay -= (d.y - CY) / r * 500 * U; } }
-    else { if (d.x < 0) ax += 400 * U; if (d.x > W) ax -= 400 * U; if (d.y < 0) ay += 400 * U; if (d.y > H) ay -= 400 * U; }
-    d.vx += ax * edt; d.vy += ay * edt;
-    if (d.st === 'dash') { d.vx = Math.cos(d.la) * 980 * U; d.vy = Math.sin(d.la) * 980 * U; }
-    else if (locked) { const dm = Math.pow(0.02, edt); d.vx *= dm; d.vy *= dm; }
-    else { const sp = Math.hypot(d.vx, d.vy), cap = (sk ? 430 : ln ? 230 : chg ? 290 : kp ? kp.cap : 300) * U; if (sp > cap) { d.vx *= cap / sp; d.vy *= cap / sp; } }
-    d.x += d.vx * edt; d.y += d.vy * edt;
-    d.ang = (ln && (d.st === 'aim' || d.st === 'fire')) || (chg && d.st !== 'move') ? d.la : Math.atan2(dy, dx);
-    if (d.hit > 0) d.hit -= dt;
-    d.cd -= edt;
-    if (ln) {
-      d.stT -= edt;
-      if (d.st === 'move' && TS && d.cd <= 0 && dl < 760 * U && onS(d, TS)) { d.st = 'aim'; d.stT = 1.15; d.la = Math.atan2(dy, dx); tone(300, 1.1, 'sine', 0.035, 900); }
-      else if (d.st === 'aim') {
-        if (TS && d.stT > 0.45) { const ta = Math.atan2(TS.y - d.y, TS.x - d.x); let da = ta - d.la; da = Math.atan2(Math.sin(da), Math.cos(da)); d.la += da * Math.min(1, edt * 6); }
-        if (d.stT <= 0) { d.st = 'fire'; d.stT = 0.3; shake = Math.min(25, shake + 5); tone(140, 0.35, 'sawtooth', 0.09, 60); flash = Math.max(flash, 0.12); flashCol = DK.lancer.c; }
-      } else if (d.st === 'fire') {
-        if (ship && ship.inv <= 0) {
-          const ux = Math.cos(d.la), uy = Math.sin(d.la), rx = ship.x - d.x, ry = ship.y - d.y, along = rx * ux + ry * uy;
-          if (along > 0 && along < 1700 * U && Math.abs(rx * uy - ry * ux) < 11 * U) hurt();
-        }
-        if (d.stT <= 0) { d.st = 'move'; d.cd = rand(2.6, 3.8) / Math.sqrt(EB()); }
-      }
-    } else if (chg) {
-      d.stT -= edt;
-      if (d.st === 'move' && TS && d.cd <= 0 && dl < 420 * U && onS(d, TS)) { d.st = 'wind'; d.stT = 0.7; d.la = Math.atan2(dy, dx); tone(180, 0.7, 'square', 0.03, 420); }
-      else if (d.st === 'wind') {
-        if (TS && d.stT > 0.18) d.la = Math.atan2(TS.y - d.y, TS.x - d.x);
-        if (d.stT <= 0) { d.st = 'dash'; d.stT = 0.5; tone(520, 0.25, 'sawtooth', 0.05, 120); ring(d.x, d.y, 40, DK.charger.c, 0.3, 2); }
-      } else if (d.st === 'dash') {
-        if (Math.random() < 0.9) part(d.x, d.y, -d.vx * 0.15, -d.vy * 0.15, 0.35, DK.charger.c, 2.4 * Math.max(1, U), 0, 0.9);
-        if (d.stT <= 0) { d.st = 'rest'; d.stT = 0.8; }
-      } else if (d.st === 'rest' && d.stT <= 0) { d.st = 'move'; d.cd = rand(1.8, 2.8); }
-    }
-    else if (kp && TS) {
-      const eb = EB(), aimA = Math.atan2(dy, dx);
-      if (kd === 'bomber' && d.cd <= 0) { d.cd = rand(2.0, 2.8) / Math.sqrt(eb); eShot(d.x, d.y, -d.vx * 0.15, -d.vy * 0.15, 9, 0.5, 7 * U, '255,60,60', true); }
-      else if (kd === 'splitter' && d.cd <= 0 && dl < 620 * U && onS(d, TS)) { d.cd = rand(1.6, 2.6); eShot(d.x, d.y, Math.cos(aimA) * 270 * U * eb, Math.sin(aimA) * 270 * U * eb, 4, 0.4, 4 * U, DK.splitter.c); sfx.eshot(); }
-      else if (kd === 'warden' && d.cd <= 0 && dl < 650 * U && onS(d, TS)) { d.cd = rand(1.9, 2.5); for (const da of [-0.08, 0.08]) eShot(d.x, d.y, Math.cos(aimA + da) * 260 * U * eb, Math.sin(aimA + da) * 260 * U * eb, 4, 0.4, 4 * U, DK.warden.c); sfx.eshot(); }
-      else if (kd === 'gunship' && d.cd <= 0 && dl < 720 * U && onS(d, TS)) { d.cd = rand(2.4, 3.0); for (let k = -2; k <= 2; k++) eShot(d.x, d.y, Math.cos(aimA + k * 0.16) * 290 * U * eb, Math.sin(aimA + k * 0.16) * 290 * U * eb, 4, 0.4, 4.5 * U, DK.gunship.c); sfx.eshot(); }
-      else if (kd === 'carrier' && d.cd <= 0 && onS(d, TS)) { d.cd = 4.6; if (drones.length < 14 && !(mp && !mp.host)) for (let k = 0; k < 2; k++) { const s2 = droneObj(d.x + rand(-14, 14) * U, d.y + rand(-14, 14) * U, 'seeker'); s2.extra = true; drones.push(s2); } ring(d.x, d.y, 50, DK.carrier.c, 0.4, 2); }
-      else if (kd === 'phantom') {
-        d.stT -= edt;
-        if (d.st === 'move' && d.cd <= 0) { d.st = 'fade'; d.stT = 0.6; tone(700, 0.5, 'sine', 0.03, 200); }
-        else if (d.st === 'fade' && d.stT <= 0) {
-          const a = rand(0, TAU), tx2 = TS.x + Math.cos(a) * 230 * U, ty2 = TS.y + Math.sin(a) * 230 * U;
-          burst(d.x, d.y, 14, DK.phantom.c, 120, 0.4, 2);
-          d.x = tx2; d.y = ty2; d.vx = 0; d.vy = 0; d.st = 'move'; d.cd = rand(3.2, 4.4);
-          const o = { x: d.x, y: d.y }; bound(o, 30 * U, 0); d.x = o.x; d.y = o.y;
-          ring(d.x, d.y, 60, DK.phantom.c, 0.4, 3);
-          for (let k = 0; k < 8; k++) { const a2 = k / 8 * TAU + rand(0, 0.4); eShot(d.x, d.y, Math.cos(a2) * 190 * U * eb, Math.sin(a2) * 190 * U * eb, 4, 0.4, 4 * U, DK.phantom.c); }
-          sfx.eshot();
-        }
-      }
-    }
-    if (kd === 'drone' && TS && d.cd <= 0 && dl < 650 * U && onS(d, TS)) {
-      d.cd = rand(1.4, 2.6);
-      const s = 320 * U * EB(), t = dl / s, px = TS.x + TS.vx * t * 0.6, py = TS.y + TS.vy * t * 0.6, a = Math.atan2(py - d.y, px - d.x);
-      eShot(d.x, d.y, Math.cos(a) * s, Math.sin(a) * s, 4, 0.4, 4 * U, '255,80,120');
-      sfx.eshot();
-    }
-    if (r < rh) { swallow(d, 0.03); drones.splice(i, 1); mpGone(d); if (gmode !== 'world' && !tut && !d.extra && wave > 0) spawnKind(d.kind, rand(1.5, 2.5)); continue; }
-    if (ship && ship.inv <= 0 && dist2(d, ship) < (d.R + 9 * U) ** 2) { hurt(); if (!d.mini) { killDrone(i, false); continue; } if (ship) { const a = Math.atan2(ship.y - d.y, ship.x - d.x); ship.vx = Math.cos(a) * 420 * U; ship.vy = Math.sin(a) * 420 * U; } }
-    if (Math.random() < 0.5) part(d.x - Math.cos(d.ang) * 10 * U, d.y - Math.sin(d.ang) * 10 * U, -Math.cos(d.ang) * 80 * U, -Math.sin(d.ang) * 80 * U, 0.25, dCol(d), 1.8 * Math.max(1, U), 0.2, 0.95);
-  }
-
+  tickMissiles(dt, TG);
+  tickBullets(dt, TG);
+  tickFoeShots(edt);
+  tickAsts(dt, edt);
+  tickDrones(dt, edt, dR);
   // ---- boss ----
   if (boss) {
     const b = boss, D = b.def, enraged = b.hp < b.max / 2, eb = EB() * (1 + 0.08 * b.loop), rate = (enraged ? 0.72 : 1) / (1 + 0.1 * b.loop);
@@ -7905,15 +7972,7 @@ function update(dt, rdt) {
 
   // ---- particles / rings / texts ----
   tickShards(dt);
-  for (let i = parts.length - 1; i >= 0; i--) {
-    const p = parts[i];
-    p.life -= dt;
-    let dead = p.life <= 0;
-    if (!dead && p.g) { const r = gravity(p, p.g, dt); if (r < rh) dead = true; }
-    if (dead) { parts[i] = parts[parts.length - 1]; parts.pop(); continue; }
-    const d = Math.pow(p.drag, dt * 60); p.vx *= d; p.vy *= d;
-    p.x += p.vx * dt; p.y += p.vy * dt;
-  }
+  tickParts(dt);
   for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i]; r.life -= rdt; r.r = r.max * (1 - Math.pow(r.life / r.maxL, 2)); if (r.life <= 0) rings.splice(i, 1); }
   for (let i = texts.length - 1; i >= 0; i--) { texts[i].life -= rdt; if (texts[i].life <= 0) texts.splice(i, 1); }
 
@@ -8092,6 +8151,7 @@ function drawStars() {
   if (gmode === 'world' && mode === 'play') { lhx = 1e7; lhy = 1e7; let bd = 1e18; for (const h of owHoles) { if (h.white) continue; const d = (h.x - camX) ** 2 + (h.y - camY) ** 2; if (d < bd) { bd = d; lhx = h.x; lhy = h.y; } } }
   const lz = lensOn(), tE = rh * 2.3, k4 = lz ? 0 : 4 * tE * tE, ox = lhx - camX + W / 2, oy = lhy - camY + H / 2;
   lensX = ox; lensY = oy; lensE = tE;
+  if (lz) { const hw = W / 2, hh = H / 2; let last = ''; for (let i = 0; i < stars.length; i++) { const s = stars[i], x = s.x + hw, y = s.y + hh; if (x < -2 || y < -2 || x > W + 2 || y > H + 2) continue; if (s.c !== last) ctx.fillStyle = last = s.c; ctx.globalAlpha = Math.min(1, s.b * s.z * (0.75 + 0.25 * Math.sin(rtime * 3 + i))); ctx.fillRect(x - s.s / 2, y - s.s / 2, s.s, s.s); } ctx.globalAlpha = 1; return; }
   for (const s of stars) {
     const rx = s.x + W / 2 - ox, ry = s.y + H / 2 - oy;
     const r = Math.hypot(rx, ry) || 0.01, q = Math.sqrt(r * r + k4);
@@ -8112,35 +8172,6 @@ function drawStars() {
   }
   ctx.globalAlpha = 1;
 }
-// the thousands of grains in the disk are repainted at a steady pace on a canvas of their own
-function drawDisk(front, ga) { const hz = LOW ? 32 : [0, 24, 32, 0, 0][lvl('prt')]; if (!hz) return diskRaw(front, ga); const R = Math.ceil(rh * 4.95 + 8), h = Math.ceil(rh * 1.5 + 8), G = ctx.globalCompositeOperation, a = ctx.globalAlpha; ctx.globalAlpha = ga; layer('disk' + front, Math.round(CX) - R, Math.round(CY) - h, R * 2, h * 2, hz, G, g => { g.globalCompositeOperation = G; diskRaw(front, 1); }); ctx.globalAlpha = a; }
-function diskRaw(front, ga) {
-  const ps = Math.max(1, U);
-  for (const p of disk) {
-    const sn = Math.sin(p.a);
-    if ((sn > 0) !== front) continue;
-    const cs = Math.cos(p.a), r = rh * (1.55 + p.f * 3.2);
-    ctx.globalAlpha = ga * clamp((0.55 - 0.42 * cs) * (1 - p.f * 0.55), 0, 1);
-    ctx.fillStyle = p.c;
-    const s = p.s * ps;
-    ctx.fillRect(CX + cs * r - s / 2, CY + sn * r * 0.22 + p.h * rh * 0.07 - s / 2, s * 1.6, s);
-  }
-}
-function drawHalo(ga) {
-  const ps = Math.max(1, U);
-  for (const p of disk) {
-    const sn = Math.sin(p.a);
-    if (sn > 0) continue;
-    const cs = Math.cos(p.a), as = -sn;
-    const b = clamp((0.5 - 0.38 * cs) * (1 - p.f * 0.7) * 0.85, 0, 1), s = p.s * ps;
-    const R2 = rh * (1.2 + p.f * 1.05);
-    ctx.fillStyle = p.c; ctx.globalAlpha = ga * b;
-    ctx.fillRect(CX + cs * R2 - s / 2, CY - as * R2 - s / 2, s, s);
-    const R3 = rh * (1.06 + p.f * 0.2);
-    ctx.globalAlpha = ga * b * 0.4;
-    ctx.fillRect(CX + cs * R3 - s / 2, CY + as * R3 * 0.92 - s / 2, s * 0.8, s * 0.8);
-  }
-}
 function drawBH(ga) {
   const g0 = TH.glow[0], g1 = TH.glow[1], pu = bhPulse;
   ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = ga;
@@ -8151,23 +8182,21 @@ function drawBH(ga) {
   g = ctx.createRadialGradient(CX, CY, rh, CX, CY, rh * (2.8 + pu * 0.6));
   g.addColorStop(0, `rgba(${g0},${0.48 + pu * 0.4})`); g.addColorStop(0.3, `rgba(${g1},0.15)`); g.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(CX, CY, rh * (2.8 + pu * 0.6), 0, TAU); ctx.fill();
-  drawHalo(ga); drawDisk(false, ga);
+  diskPaint(); diskPut(dkB, ga);
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
   ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(CX, CY, rh, 0, TAU); ctx.fill();
   ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = ga;
   ctx.strokeStyle = `rgba(${TH.ring},${0.85})`; ctx.lineWidth = Math.max(1, 1.5 * U) * (1 + pu * 1.5);
   ctx.beginPath(); ctx.arc(CX, CY, rh * 1.04, 0, TAU); ctx.stroke();
-  drawDisk(true, ga);
+  diskPut(dkF, ga);
   ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
 }
 function drawEdge() {
-  const g = ctx.createRadialGradient(CX, CY, WR - 90 * U, CX, CY, WR);
-  g.addColorStop(0, `rgba(${TH.danger},0)`); g.addColorStop(1, `rgba(${TH.danger},${0.07 + 0.2 * edgeFlash})`);
-  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(CX, CY, WR, 0, TAU); ctx.fill();
-  ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.beginPath(); ctx.arc(CX, CY, WR + 4000, 0, TAU); ctx.arc(CX, CY, WR, 0, TAU, true); ctx.fill();
-  ctx.strokeStyle = `rgba(${TH.ring},${0.3 + 0.6 * edgeFlash})`; ctx.lineWidth = 1.5 + 2 * edgeFlash;
-  ctx.setLineDash([2, 10]); ctx.lineDashOffset = rtime * 10;
-  ctx.beginPath(); ctx.arc(CX, CY, WR, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+  const d = Math.hypot(camX - CX, camY - CY), h = Math.hypot(W, H) / 2 + 30, rim = 90 * U; if (d + h < WR - rim) return; // the rim is nowhere near the screen
+  const g = ctx.createRadialGradient(CX, CY, WR - rim, CX, CY, WR); g.addColorStop(0, `rgba(${TH.danger},0)`); g.addColorStop(1, `rgba(${TH.danger},${0.07 + 0.2 * edgeFlash})`);
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(CX, CY, WR, 0, TAU); ctx.arc(CX, CY, WR - rim, 0, TAU, true); ctx.fill();
+  if (d + h < WR) return; ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.beginPath(); ctx.arc(CX, CY, d + h + 60, 0, TAU); ctx.arc(CX, CY, WR, 0, TAU, true); ctx.fill();
+  ctx.strokeStyle = `rgba(${TH.ring},${0.3 + 0.6 * edgeFlash})`; ctx.lineWidth = 1.5 + 2 * edgeFlash; dashArc(CX, CY, WR, 2, 10, rtime * 10);
 }
 function drawZone() {
   const dR = dangerR();
@@ -8175,8 +8204,7 @@ function drawZone() {
   g.addColorStop(0, `rgba(${TH.danger},0)`); g.addColorStop(0.7, `rgba(${TH.danger},${0.02 + 0.04 * zoneA})`); g.addColorStop(1, `rgba(${TH.danger},${0.045 + 0.07 * zoneA})`);
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(CX, CY, dR, 0, TAU); ctx.fill();
   ctx.strokeStyle = `rgba(${TH.danger},${0.22 + 0.45 * zoneA})`; ctx.lineWidth = 1 + zoneA;
-  ctx.setLineDash([4, 9]); ctx.lineDashOffset = -time * 18;
-  ctx.beginPath(); ctx.arc(CX, CY, dR, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+  dashArc(CX, CY, dR, 4, 9, -time * 18);
   if (surgeWarn > 0) {
     for (let k = 0; k < 3; k++) {
       const f = (rtime * 1.4 + k / 3) % 1;
@@ -8711,7 +8739,7 @@ function gfxWatch(ms) {
   if (gfxMode() !== 'auto' || mode !== 'play') { gfxSlowT = gfxFastT = 0; return; }
   const t = ms / 1000;
   if (gfxEma > 21) { gfxSlowT += t; gfxFastT = 0; } else if (gfxEma < 17.6) { gfxFastT += t; gfxSlowT = 0; } else { gfxSlowT = Math.max(0, gfxSlowT - t); gfxFastT = 0; }
-  if (gfxSlowT > 2 && gfxAuto < 3) {
+  if (gfxSlowT > 1.6 && gfxAuto < 5) {
     if (rtime - gfxLastDrop < 12) gfxNoUp = true; // stepping up just made it slow again: stay put
     gfxAuto++; gfxLastDrop = rtime; gfxSlowT = 0; gfxEma = 17; resize();
   } else if (gfxFastT > 25 && gfxAuto > 0 && !gfxNoUp) { gfxAuto--; gfxLastDrop = rtime; gfxFastT = 0; resize(); }
@@ -8934,19 +8962,22 @@ function bloom() {
 const cv2 = ctx, hudC = document.createElement('canvas'), hudX = hudC.getContext('2d'), postC = document.createElement('canvas');
 for (const c of [postC, hudC]) { c.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;display:none'; } cv.after(postC, hudC);
 const FPP = `#version 300 es
-precision highp float; in vec2 p; out vec4 o; uniform int uM; uniform sampler2D uS,uB,uV,uE,uK; uniform vec2 uTx,uOf,uVo,uWH,uGp; uniform vec4 uX; uniform vec3 uHi,uLo; uniform vec4 uG,uF; uniform vec3 uHo[6]; uniform float uBa; uniform vec4 uRp[5];
+precision highp float; in vec2 p; out vec4 o; uniform int uM; uniform sampler2D uS,uB,uV,uE,uK; uniform vec2 uTx,uOf,uVo,uWH,uGp; uniform vec4 uX; uniform vec3 uHi,uLo; uniform vec4 uG,uF; uniform vec3 uHo[6]; uniform float uBa; uniform vec4 uRp[5],uVl,uVc,uVf,uFz,uDk; uniform sampler2D uQ;
 float h(vec2 q){ vec3 a=fract(q.xyx*.1031); a+=dot(a,a.yzx+33.33); return fract((a.x+a.y)*a.z); }
 void main(){
   if(uM==0){ vec3 c=vec3(0); if(uX.x>.5){ for(int i=0;i<4;i++) c+=texture(uS,p+uTx*(vec2(i&1,i>>1)*2.-1.)).rgb; c*=.25; c*=1.-.88*texture(uK,p-uOf).r*uX.y; c*=c; c*=c; c+=texture(uE,p-uOf).rgb; } o=vec4(c,1); } // what is bright, plus everything that gives off light
   else if(uM==1) o=vec4(texture(uS,p).rgb,1);
   else if(uM==2){ vec3 c=texture(uS,p).rgb*.4+texture(uB,p).rgb*uX.x; c+=texture(uV,p-uVo).rgb*uX.z; vec2 q=p*uWH; for(int i=0;i<6;i++){ if(uHo[i].z<=0.) continue; float r=length(q-uHo[i].xy)/uHo[i].z; c*=1.-.94*(1.-smoothstep(.72,1.02,r)); } o=vec4(c,1); }
-  else { vec2 u=vec2(p.x,1.-p.y),ca=vec2(0); vec3 c; for(int i=0;i<5;i++){ if(uRp[i].w<=.05) continue; vec2 d=u*uWH-uRp[i].xy; float l=length(d)+1e-3,x=(l-uRp[i].z)/(26.+uRp[i].z*.16); if(abs(x)>1.) continue; float k=(1.-x*x); k*=k*uRp[i].w; u-=d/l*k/uWH; ca+=d/l*k*.16/uWH; }
+  else if(uM==4){ vec2 P=p*uWH; float V=0.,d=length(P-uVl.xy); if(d<uVl.z&&d>uVf.w){ for(int i=0;i<30;i++){ float f=exp(.775*(float(i)+.5)/30.); V+=texture(uK,(uVl.xy+(P-uVl.xy)/f)/uWH).r; } V/=30.; V*=V; V*=.4+.6*V; V*=texture(uQ,P/uVf.z+uVf.xy).r; float t=clamp((d-uVl.w)/(uVl.z-uVl.w),0.,1.); V*=t<.12?mix(1.,.78,t/.12):t<.3?mix(.78,.52,(t-.12)/.18):t<.55?mix(.52,.26,(t-.3)/.25):t<.8?mix(.26,.08,(t-.55)/.25):mix(.08,0.,(t-.8)/.2); } o=vec4(uVc.rgb*V*uVc.a,1); } // light rays: walk from here toward the lamp and see how often something is in the way
+  else { vec2 u=vec2(p.x,1.-p.y),ca=vec2(0); vec3 c; for(int i=0;i<5;i++){ if(uRp[i].w<=.05) continue; vec2 d=u*uWH-uRp[i].xy; float l=length(d)+1e-3,x=(l-uRp[i].z)/(26.+uRp[i].z*.16); if(abs(x)>1.) continue; float k=(1.-x*x); k*=k*uRp[i].w; u-=d/l*k/uWH; ca+=d/l*k*.16/uWH; } vec2 u0=u; if(uFz.z!=1.) u=(uFz.xy+(u*uWH-uFz.xy)/uFz.z)/uWH;
     if(uX.x>0.){ c=texture(uS,u).rgb; vec3 a=texture(uS,u+vec2(uTx.x,0)).rgb,b=texture(uS,u-vec2(uTx.x,0)).rgb,d=texture(uS,u+vec2(0,uTx.y)).rgb,e=texture(uS,u-vec2(0,uTx.y)).rgb; vec3 mn=min(c,min(min(a,b),min(d,e))),mx=max(c,max(max(a,b),max(d,e))); c=clamp(c+(c*4.-a-b-d-e)*.25*uX.x,mn,mx); } // brings back the edges after enlarging
     else if(uX.x<0.){ c=vec3(0); for(int i=0;i<4;i++) c+=texture(uS,u+uGp*(vec2(i&1,i>>1)-.5)*.5).rgb; c*=.25; }
     else c=texture(uS,u).rgb;
     if(dot(ca,ca)>1e-8){ c.r=texture(uS,u-ca).r; c.b=texture(uS,u+ca).b; } // colours part where the picture bends
     if(uG.x>0.) c=1.-min(vec3(1),(1.-c)/uG.x);
-    c+=texture(uB,u).rgb*uBa+uLo;
+    c+=texture(uB,u).rgb*uBa;
+    if(uFz.w>0.) for(int i=1;i<5;i++){ vec2 q=(uFz.xy+(u*uWH-uFz.xy)/(1.+float(i)*.035*uFz.w))/uWH; vec3 e=texture(uS,q).rgb; if(uG.x>0.) e=1.-min(vec3(1),(1.-e)/uG.x); c=mix(c,e+texture(uB,q).rgb*uBa,.3); } // the blast smears the picture outward
+    c+=uLo; c=mix(c,uDk.rgb,uDk.a);
     float r=length(u*uWH-uWH*.5); if(uG.x>0.){ c=mix(c,vec3(dot(c,vec3(.3,.59,.11))),uG.y); float t=clamp((r-uF.x)/(uF.y-uF.x),0.,1.),f=t<.35?mix(1.,.93,t/.35):t<.7?mix(.93,.7,(t-.35)/.35):mix(.7,.38,(t-.7)/.3); c*=uHi*max(0.,1.-(1.-f)*uG.z); } else c*=1.-.6*clamp((r-uF.z)/(uF.w-uF.z),0.,1.);
     if(uG.w>0.){ vec2 g=floor(gl_FragCoord.xy/uX.w)+uX.z; float n=(h(g)+h(g+71.7)+h(g+153.1))/3.,d=(n-.5)*1.75; c=mix(c,vec3(step(0.,d)),min(1.,abs(d))*uG.w); }
     o=vec4(c,1); } }`;
@@ -8959,7 +8990,7 @@ function postGL() {
       const q = g.createProgram(); for (const [t, s] of [[g.VERTEX_SHADER, `#version 300 es\nlayout(location=0) in vec2 aP; out vec2 p; void main(){ p=aP*.5+.5; gl_Position=vec4(aP,0,1); }`], [g.FRAGMENT_SHADER, FPP]]) { const h = g.createShader(t); g.shaderSource(h, s); g.compileShader(h); if (!g.getShaderParameter(h, g.COMPILE_STATUS)) { console.warn('post shader', g.getShaderInfoLog(h)); return false; } g.attachShader(q, h); }
       g.linkProgram(q); if (!g.getProgramParameter(q, g.LINK_STATUS)) return false; g.useProgram(q); const u = PP.u = {}; for (let i = 0, n = g.getProgramParameter(q, g.ACTIVE_UNIFORMS); i < n; i++) { const a = g.getActiveUniform(q, i); u[a.name.replace('[0]', '')] = g.getUniformLocation(q, a.name); }
       g.bindVertexArray(g.createVertexArray()); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0); g.disable(g.BLEND);
-      g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); ['uS', 'uB', 'uV', 'uE', 'uK'].forEach((k, i) => g.uniform1i(u[k], i)); PP.up = {}; PP.T = null; PP.key = ''; return true;
+      g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); ['uS', 'uB', 'uV', 'uE', 'uK', 'uQ'].forEach((k, i) => g.uniform1i(u[k], i)); PP.up = {}; PP.VT = null; volE.t = -9; ppEm.t = -9; PP.T = null; PP.key = ''; return true;
     };
     PP = { g, ok: false }; PP.ok = init(); postC.addEventListener('webglcontextlost', e => { e.preventDefault(); PP.ok = false; resize(); }); postC.addEventListener('webglcontextrestored', () => { PP.ok = init(); resize(); });
   } catch (e) { PP = null; }
@@ -8972,6 +9003,23 @@ function ppUp(k, unit, c) { // a 2D canvas goes to the graphics card
 }
 const postOn = () => !!postGL();
 function postShow(on) { if (postNow === on) return; postNow = on; cv.style.opacity = on ? '0' : ''; postC.style.display = hudC.style.display = on ? 'block' : 'none'; }
+// what blocks a light, as a small black and white picture: the graphics card turns it into shafts
+const vMk = []; function volMask(i, l, w, h, q, ex, ey) {
+  const c = vMk[i] || (vMk[i] = document.createElement('canvas')), X = c.getContext('2d'); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } X.setTransform(1, 0, 0, 1, 0, 0); X.globalAlpha = 1; X.fillStyle = '#fff'; X.fillRect(0, 0, w, h); X.setTransform(q, 0, 0, q, ex, ey);
+  if (!l.burst) for (let i = 0; i < 13; i++) { const a = hash2(i, 1, 41) * TAU + rtime * (0.1 + 0.12 * hash2(i, 2, 41)) * (i % 3 ? 1 : -0.6), d = l.r * (1.25 + 0.75 * hash2(i, 3, 41)); X.fillStyle = `rgba(0,0,0,${0.45 + 0.5 * hash2(i, 4, 41)})`; X.beginPath(); X.arc(l.x + Math.cos(a) * d, l.y + Math.sin(a) * d, l.r * (0.16 + 0.26 * hash2(i, 5, 41)), 0, TAU); X.fill(); }
+  X.fillStyle = '#000'; const near = (o, r) => Math.abs(o.x - l.x) < l.R + r && Math.abs(o.y - l.y) < l.R + r && onScr(o.x, o.y, r + 40 * U), disc = (x, y, r) => { X.beginPath(); X.arc(x, y, r, 0, TAU); X.fill(); };
+  for (const a of asts) { if (!near(a, a.R)) continue; if (a.v === 'ice' || a.v === 'crystal' || a.v === 'ion') X.globalAlpha = 0.55; disc(a.x, a.y, a.R * 0.86); X.globalAlpha = 1; }
+  for (const d of drones) if (!d.dead && near(d, d.R)) disc(d.x, d.y, d.R * 0.85); if (boss && near(boss, boss.R)) disc(boss.x, boss.y, boss.R * 0.8); if (ship && !l.burst) disc(ship.x, ship.y, 11 * U); if (mp) for (const id in mp.peers) { const P = mp.peers[id]; if (P.alive && near(P, 20)) disc(P.x, P.y, 11 * U); }
+  return c;
+}
+function volGL(P, bind, draw_) {
+  if (!worldM || (mode !== 'play' && mode !== 'clear')) return 0; const L = volLights().filter(l => l.a > 0.02); if (!L.length) return 0; const g = P.g, u = P.u, w = Math.max(2, Math.round(W / Math.max(LOW ? 6 : 0, [5, 9, 7, 5, 4][lvl('vol')]))), h = Math.max(2, Math.round(H * w / W)), q = w / W, ex = worldM.e / DPR * q, ey = worldM.f / DPR * q;
+  if (!P.VT || P.VT.w !== w || P.VT.h !== h) { if (P.VT) { g.deleteTexture(P.VT.t); g.deleteFramebuffer(P.VT.f); } const t = ppTex(w, h), f = g.createFramebuffer(); g.bindFramebuffer(g.FRAMEBUFFER, f); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, t, 0); P.VT = { t, f, w, h }; }
+  if (!P.up.fog) { ppUp('fog', 5, volFogTex()); for (const k of [g.TEXTURE_WRAP_S, g.TEXTURE_WRAP_T]) g.texParameteri(g.TEXTURE_2D, k, g.REPEAT); } bind(2, P.up.fog.t); g.bindFramebuffer(g.FRAMEBUFFER, P.VT.f); g.clearColor(0, 0, 0, 1); g.clear(g.COLOR_BUFFER_BIT);
+  const M = L.map((l, i) => volMask(i, l, w, h, q, ex, ey)), fs = 150 * U * 4 * q; g.uniform2f(u.uWH, w, h);
+  L.forEach((l, i) => { ppUp('m' + i, 4, M[i]); bind(5, P.up.fog.t); const R = l.R * q, c = l.c.split(',').map(v => v / 255); g.uniform4f(u.uVl, l.x * q + ex, l.y * q + ey, R, Math.min(R * 0.5, l.r * q * 0.9)); g.uniform4f(u.uVc, c[0], c[1], c[2], Math.min(1, l.a)); g.uniform4f(u.uVf, (camX * 0.8 + rtime * 9 * U) * q / fs % 1, (camY * 0.8 + rtime * 4 * U) * q / fs % 1, fs, l.disc ? l.r * q * 1.02 : 0); draw_(4, P.VT, true); });
+  return 0.62;
+}
 function postSize() {
   const n = window.devicePixelRatio || 1; hudDPR = clamp(n, 1, LOW ? 1.75 : 2); const pd = [1, 1.1, 1.4, 2, 2][lvl('res')]; for (const c of [hudC, postC]) { const d = c === postC ? Math.min(hudDPR, Math.max(pd, DPR)) : hudDPR; c.width = W * d | 0; c.height = H * d | 0; c.style.width = W + 'px'; c.style.height = H + 'px'; }
 }
@@ -8981,8 +9029,8 @@ function post() {
   if (P.key !== key) { if (P.T) for (const t of P.T) { g.deleteTexture(t.t); g.deleteFramebuffer(t.f); } P.key = key; P.T = []; for (let i = 0; i < L + 2; i++) { const s = i > 1 ? i - 1 : 0, a = Math.max(2, w >> s), b = Math.max(2, h >> s), t = ppTex(a, b), f = g.createFramebuffer(); g.bindFramebuffer(g.FRAMEBUFFER, f); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, t, 0); P.T.push({ t, f, w: a, h: b }); } }
   const bind = (n, t) => { g.activeTexture(g.TEXTURE0 + n); g.bindTexture(g.TEXTURE_2D, t); }, draw_ = (m, T, bl) => { g.uniform1i(u.uM, m); g.bindFramebuffer(g.FRAMEBUFFER, T ? T.f : null); g.viewport(0, 0, T ? T.w : postC.width, T ? T.h : postC.height); if (bl) { g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE); } g.drawArrays(g.TRIANGLE_STRIP, 0, 4); if (bl) g.disable(g.BLEND); };
   // light rays: refreshed at their own pace, they slide with the camera in between
-  const V = lvl('vol'), vh = [0, 20, 30, 62, 200][V]; if (V && rtime - volE.t >= 1 / vh - 0.002) { volE.v = volumetric(); volE.t = rtime; volE.x = wx; volE.y = wy; if (volE.v) ppUp('v', 2, vO); } else if (!V) volE.v = 0;
-  const vol = play && volE.v && P.up.v ? volE.v : 0, t0 = performance.now(); ppUp('s', 0, cv); const ms = performance.now() - t0; ppMs += (ms - ppMs) * 0.05;
+  const V = lvl('vol'), vh = [0, 20, 30, 62, 200][V]; if (V && rtime - volE.t >= 1 / vh - 0.002) { volE.v = volGL(P, bind, draw_); volE.t = rtime; volE.x = wx; volE.y = wy; } else if (!V) volE.v = 0;
+  const vol = play && volE.v && P.VT ? volE.v : 0, t0 = performance.now(); ppUp('s', 0, cv); const ms = performance.now() - t0; ppMs += (ms - ppMs) * 0.05;
   if (++ppN > 90 && ppMs > 7 && !window.EH_GL_ANY) { ppBad = true; postShow(false); resize(); return; } // some browsers copy through the processor: then the old way is faster
   let ba = 0;
   if (B || vol) {
@@ -9003,12 +9051,12 @@ function post() {
     } else { g.uniform4f(u.uX, 0, 0, 0, 0); draw_(0, P.T[0]); }
     // no glow may leak into the shadow of a black hole
     const Ho = []; if (play) { const dark = (x, y, r) => { const X = wx + x, Y = wy + y; if (Ho.length < 18 && X > -r && Y > -r && X < W + r && Y < H + r) Ho.push(X, Y, r); }; if (world) { for (const o of owHoles) if (!o.white && !(o.big && wb)) dark(o.x, o.y, o.rh); if (wb && !wb.out && wb.k === 'a') dark(0, 0, wb.o.R * 0.86 * (1 - 0.94 * (wb._cv || 0))); } else dark(CX, CY, rh); } while (Ho.length < 18) Ho.push(0, 0, 0);
-    g.uniform3fv(u.uHo, Ho); g.uniform2f(u.uWH, W, H); bind(0, P.T[0].t); bind(1, B ? P.T[2].t : P.T[0].t); if (P.up.v) bind(2, P.up.v.t); g.uniform2f(u.uVo, (wx - volE.x) / W, (wy - volE.y) / H); g.uniform4f(u.uX, B ? 1 : 0, 0, vol ? Math.min(1, vol / ba) : 0, 0); draw_(2, P.T[1]);
+    g.uniform3fv(u.uHo, Ho); g.uniform2f(u.uWH, W, H); bind(0, P.T[0].t); bind(1, B ? P.T[2].t : P.T[0].t); if (P.VT) bind(2, P.VT.t); g.uniform2f(u.uVo, (wx - volE.x) / W, (wy - volE.y) / H); g.uniform4f(u.uX, B ? 1 : 0, 0, vol ? Math.min(1, vol / ba) : 0, 0); draw_(2, P.T[1]);
   }
   // everything together
   const sc = cv.width / postC.width, G = O('grn') / 100, hy = Math.hypot(W, H); bind(0, P.up.s.t); if (ba) bind(1, P.T[1].t);
-  g.uniform1f(u.uBa, ba); g.uniform2f(u.uWH, W, H); g.uniform2f(u.uTx, 1 / cv.width, 1 / cv.height); g.uniform2f(u.uGp, 1 / postC.width, 1 / postC.height); const f = Math.floor(rtime * 24) % 997; g.uniform4f(u.uX, sc < 0.97 ? 0.85 : sc > 1.05 ? -1 : 0, 0, f * 1.37, Math.max(1, Math.round(postC.width / W / 1.5)));
-  g.uniform4f(u.uG, K ? K.con : 0, K ? 1 - K.sat : 0, K ? K.vig / 0.62 : 0, K && G > 0 ? Math.min(1, 0.04 * G) : 0); g.uniform3fv(u.uHi, K ? K.hi.map(v => v / 255) : [1, 1, 1]); g.uniform3fv(u.uLo, K ? liftCol(K).map(v => v / 255) : [0, 0, 0]); g.uniform4f(u.uF, MIN * 0.3, hy * 0.6, MIN * 0.38, hy * 0.62); g.uniform4fv(u.uRp, ripData(wx, wy)); draw_(3, null);
+  { const a = finCine() - WB_DIE; g.uniform1f(u.uBa, a > 0 ? ba * (1 - 0.85 * Math.exp(-a * 1.6)) : ba); } /* the flash is already as bright as it should be */ g.uniform2f(u.uWH, W, H); g.uniform2f(u.uTx, 1 / cv.width, 1 / cv.height); g.uniform2f(u.uGp, 1 / postC.width, 1 / postC.height); const f = Math.floor(rtime * 24) % 997; g.uniform4f(u.uX, sc < 0.97 ? 0.85 : sc > 1.05 ? -1 : 0, 0, f * 1.37, Math.max(1, Math.round(postC.width / W / 1.5)));
+  g.uniform4f(u.uG, K ? K.con : 0, K ? 1 - K.sat : 0, K ? K.vig / 0.62 : 0, K && G > 0 ? Math.min(1, 0.04 * G) : 0); g.uniform3fv(u.uHi, K ? K.hi.map(v => v / 255) : [1, 1, 1]); g.uniform3fv(u.uLo, K ? liftCol(K).map(v => v / 255) : [0, 0, 0]); g.uniform4f(u.uF, MIN * 0.3, hy * 0.6, MIN * 0.38, hy * 0.62); g.uniform4fv(u.uRp, ripData(wx, wy)); { const e = finCine(), a = e - WB_DIE; if (e < 0) { g.uniform4f(u.uFz, 0, 0, 1, 0); g.uniform4f(u.uDk, 0, 0, 0, 0); } else { const m = ow.wb.k === 'm', d = finDark(e); g.uniform4f(u.uFz, W / 2 - camX, H / 2 - camY, finZoom(e), a > 0 && a < 0.7 && lvl('blm') > 1 ? 1 - a / 0.7 : 0); g.uniform4f(u.uDk, (m ? 4 : 2) / 255, (m ? 2 : 0) / 255, (m ? 1 : 6) / 255, d); } } draw_(3, null);
 }
 // ================= DRAW: HUD =================
 function drawHUD() { ctx.save(); ctx.translate(SAL, SAT); drawHUDi(W - SAL - SAR, H - SAT - SAB); ctx.restore(); }
@@ -9228,7 +9276,7 @@ function draw() {
   const shk = shake * O('shk') / 100;
   if (shk > 0) ctx.translate(shk * 0.5 * (Math.sin(rtime * 61.3) + 0.5 * Math.sin(rtime * 23.7)) / 1.5, shk * 0.5 * (Math.cos(rtime * 57.1) + 0.5 * Math.cos(rtime * 19.3)) / 1.5);
   const nv = nebOn(); if (nv) { ctx.fillStyle = TH.base; ctx.fillRect(-40, -40, W + 80, H + 80); } else nebFlat();
-  ctx.globalCompositeOperation = 'lighter'; drawStars(); ctx.globalCompositeOperation = 'source-over'; if (nv) drawNebula(); /* thick gas hides the stars behind it */ pbrT = LOW ? 3 : 4; drawField(); drawLens();
+  ctx.globalCompositeOperation = 'lighter'; drawStars(); ctx.globalCompositeOperation = 'source-over'; if (nv) drawNebula(); /* thick gas hides the stars behind it */ pbrT = gfxEma > 18.5 ? 1.5 : LOW ? 3 : 4; drawField(); drawLens();
   ctx.translate(W / 2 - camX, H / 2 - camY); worldM = ctx.getTransform();
   if (gmode === 'world' && mode === 'play') drawHoles();
   else {
@@ -9325,11 +9373,11 @@ function draw() {
     ctx.restore();
   }
   ctx.restore();
-  const pg = finCine() < 0 && postOn(), an = !paused && !owChoosing && !(ow && ow.out), late = pg && DPR < hudDPR * 0.95, dp0 = DPR;
+  const pg = postOn(), an = !paused && !owChoosing && !(ow && ow.out), late = pg && DPR < hudDPR * 0.95, dp0 = DPR;
   if (an && !late) drawAnn();
-  if (pg) post(); else { bloom(); finPost(); grade(); }
+  if (pg) { const e = finCine(); if (e >= WB_DIE) { ctx.save(); finLights(e); ctx.restore(); } post(); } else { bloom(); finPost(); grade(); }
   const pn = pg && !ppBad && PP.ok; postShow(pn);
-  if (pn) { ctx = hudX; DPR = hudDPR; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, hudC.width, hudC.height); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); if (an && late) drawAnn(); } // from here on: the sharp layer on top
+  if (pn) { ctx = hudX; DPR = hudDPR; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, hudC.width, hudC.height); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); { const e = finCine(); if (e >= 0 && e < WB_DIE) { ctx.save(); finLights(e); ctx.restore(); } } if (an && late) drawAnn(); } // from here on: the sharp layer on top
   if (pw.slow > 0) { ctx.fillStyle = `rgba(90,120,255,${0.06 + 0.02 * Math.sin(rtime * 4)})`; ctx.fillRect(0, 0, W, H); }
   if (surge > 0) {
     const sg = ctx.createRadialGradient(CX, CY, MIN * 0.25, CX, CY, Math.hypot(W, H) * 0.6);
@@ -9456,7 +9504,7 @@ function loop(now) {
       animUI(rdt);
     }
   } catch (e) { oops(e); }
-  try { draw(); } catch (e) { oops(e); }
+  if (drawSkip(now)) return; try { draw(); } catch (e) { oops(e); }
 }
 requestAnimationFrame(loop);
 </script>
