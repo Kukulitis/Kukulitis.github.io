@@ -850,7 +850,7 @@ body.pad,body.pad *{cursor:none!important}
 <script>
 'use strict';
 // Versioning: next version -> next whole number (4.00), sub version -> +0.01 (3.01)
-const VERSION = '4.87';
+const VERSION = '4.88';
 const TAU = Math.PI * 2;
 const cv = document.getElementById('c'); let ctx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
@@ -3636,29 +3636,30 @@ let noodles = [], ndI = 0, tdF = -1; const ndP = [], tdH = [];
 function holeOf() { return gmode === 'world' ? gHole : { x: CX, y: CY, story: 1 }; }
 function tideOn(o) { // stretches whatever is drawn next; true when ctx has to be restored afterwards
   if (tdF !== rtime) { tdF = rtime; tdH.length = 0; if (gmode !== 'world') tdH.push({ x: CX, y: CY, rh }); else for (const h of owHoles) if (!h.white && !(h.big && ow.wb) && onScr(h.x, h.y, h.rh * 5)) tdH.push(h); }
-  for (let i = 0; i < tdH.length; i++) { const h = tdH[i], dx = o.x - h.x, dy = o.y - h.y, r = Math.hypot(dx, dy); if (r > h.rh * 3.4 || r < 1) continue; const s = tideAt(r / h.rh), a = Math.atan2(dy, dx); if (s < 0.01) return false; ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(a); ctx.scale(1 + s, 1 / (1 + 0.6 * s)); ctx.rotate(-a); ctx.translate(-o.x, -o.y); return true; }
+  for (let i = 0; i < tdH.length; i++) { const h = tdH[i], dx = o.x - h.x, dy = o.y - h.y, r = Math.hypot(dx, dy); if (r > h.rh * 3.4 || r < 1) continue; const s = tideAt(r / h.rh, o === ship), a = Math.atan2(dy, dx); if (s < 0.01) return false; ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(a); ctx.scale(1 + s, 1 / (1 + (o === ship ? 0.25 : 0.6) * s)); ctx.rotate(-a); ctx.translate(-o.x, -o.y); return true; }
   return false;
 }
-const tideAt = q => { const x = clamp((3.4 - q) / 2.4, 0, 1); return 1.3 * x * x; };
+const tideAt = (q, own) => { const x = clamp((3.4 - q) / 2.4, 0, 1); return own ? 3.4 * x * x * x * x : 1.3 * x * x; }; // your own ship keeps its shape until the last moment
 // B: size of the solid part, draw: paints it (left out for small things, which are just a thread of light), T: seconds
 function noodle(o, B, col, T, draw, own) {
   const h = holeOf(); if (!h || !onScr(h.x, h.y, 500 * U)) return; if (noodles.length > 46) { if (!draw) return; noodles.shift(); }
-  const dx = o.x - h.x, dy = o.y - h.y, r = Math.hypot(dx, dy) || 1, a = Math.atan2(dy, dx), L = dx * (o.vy || 0) - dy * (o.vx || 0), s = tideAt(r / (h.rh || rh)); let c = null;
+  const dx = o.x - h.x, dy = o.y - h.y, r = Math.hypot(dx, dy) || 1, a = Math.atan2(dy, dx), L = dx * (o.vy || 0) - dy * (o.vx || 0), s = tideAt(r / (h.rh || rh), own); let c = null;
   if (draw) {
     const j = ndI = (ndI + 1) % 10, n = clamp(Math.ceil(B * 2.4 * DPR), 24, 320), k = n / (2 * B), keep = ctx; c = ndP[j] || (ndP[j] = document.createElement('canvas')); for (const q of noodles) if (q.c === c) q.c = null;
     c.width = c.height = n; const X = c.getContext('2d'); X.translate(n / 2, n / 2); X.scale(k, k); X.rotate(-a); X.translate(-o.x, -o.y); if (o._u3) o._u3.f = rtime; ctx = X; try { draw(X); } catch (e) { c = null; } finally { ctx = keep; }
   }
-  noodles.push({ h, c, B, r, a, s, col, dir: L < -r * 6 * U ? -1 : 1, t: 0, T, w: draw ? 1 : 0, own, sw: draw ? 2.3 : 1.5 });
+  const v = -(dx * (o.vx || 0) + dy * (o.vy || 0)) / r, R_ = h.rh || rh;
+  noodles.push({ h, c, B, r, a, s, col, v: own ? clamp(v, R_ * 0.4, R_ * 1.2) : Math.max(v, (r + B * 0.5) * 0.18 / T, R_ * 0.25), om: Math.min(3.5, Math.abs(L) / (r * r)), end: null, o, dir: L < 0 ? -1 : 1, t: 0, T, w: draw ? 1 : 0, own, sw: draw ? 2.3 : 1.5 });
 }
-function tickNoodles(dt) { for (let i = noodles.length - 1; i >= 0; i--) { const n = noodles[i]; n.t += dt; if (n.t >= n.T) { if (n.w && gmode !== 'world') bhPulse = Math.max(bhPulse, 0.7); noodles[i] = noodles[noodles.length - 1]; noodles.pop(); } } }
+function tickNoodles(dt) { for (let i = noodles.length - 1; i >= 0; i--) { const n = noodles[i]; n.t += dt; if (n.t >= n.T * 0.8 && n.end) { const f = n.end, k = gHole; n.end = null; if (!n.h.story) gHole = n.h; f(); gHole = k; } if (n.t >= n.T) { if (n.w && gmode !== 'world') bhPulse = Math.max(bhPulse, 0.7); noodles[i] = noodles[noodles.length - 1]; noodles.pop(); } } }
 const ndX = new Float32Array(32), ndY = new Float32Array(32), ndA = new Float32Array(32), ndQ = new Float32Array(32), ndW = new Float32Array(32);
 function drawNoodles() {
   if (!noodles.length) return; const G = ctx.globalCompositeOperation, low = lvl('prt') < 2; ctx.save(); ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
   for (const n of noodles) {
-    const h = n.h, R = h.story ? rh : h.rh; if (!onScr(h.x, h.y, R * 4 + n.B * 3)) continue; const p = n.t / n.T, N = n.w ? (low ? 14 : 28) : 9, len = n.B * 2 * (1 + n.s), e0 = 1 + 0.6 * n.s;
-    const W0 = 2 * n.B / (n.own ? 1 : e0), thin = (n.w ? 2.8 : 1.4) * U, end = 1 - clamp((p - 0.76) / 0.24, 0, 1);
+    const h = n.h, R = h.story ? rh : h.rh; if (!onScr(h.x, h.y, R * 4 + n.B * 3)) continue; const p = n.t / n.T, N = n.w ? (low ? 14 : 28) : 9, len = n.B * 2 * (1 + n.s), e0 = 1 + (n.own ? 0.25 : 0.6) * n.s;
+    const W0 = 2 * n.B / e0, thin = (n.w ? 2.8 : 1.4) * U, end = 1 - clamp((p - 0.76) / 0.24, 0, 1);
     for (let i = 0; i <= N; i++) { // u 0: the end nearest the hole goes first, 1: the far end trails behind
-      const u = i / N, g = Math.max(0, p * 2 - u), q = g > 1 ? 1 : g, f = q * q * (3 - 2 * q), r0 = Math.max(R * 0.8, n.r + (u - 0.5) * len), r1 = R * 1.05, r = r0 + (r1 - r0) * f + R * (n.own ? 3.2 : n.w ? 2 : 0.9) * u * Math.sin(Math.PI * Math.pow(p, 0.8)) * (1 - f * 0.55), an = n.a + n.dir * n.sw * (g < 1 ? g * g : 2 * g - 1);
+      const u = i / N, tau = 0.6 - 0.42 * u, g = Math.max(0, p * 2 - u), q = g > 1 ? 1 : g, f = q * q * (3 - 2 * q), r0 = Math.max(R * 0.8, n.r + (u - 0.5) * len), r1 = R * 1.05, r = r0 <= r1 ? r0 : Math.max(r1, Math.min(r0 - n.v * tau * (1 - Math.exp(-n.t / tau)), r0 + (r1 - r0) * f)), an = n.a + n.dir * (n.om * 0.45 * (1 - Math.exp(-n.t / 0.45)) + n.sw * (n.own ? 1.25 : 1) * (g < 1 ? g * g : 2 * g - 1)); // only ever inward and onward, starting at the speed it came in with
       ndX[i] = h.x + Math.cos(an) * r; ndY[i] = h.y + Math.sin(an) * r; ndA[i] = r < R ? 0 : 1; ndQ[i] = q; ndW[i] = Math.max(thin, W0 * Math.pow(1 - q, 1.7));
     }
     if (n.c && p < 0.99) {
@@ -3676,8 +3677,13 @@ function drawNoodles() {
   ctx.restore(); ctx.globalCompositeOperation = G; ctx.globalAlpha = 1;
 }
 const ndCol = () => (gmode === 'world' && gHole ? holeTheme(gHole) : TH).glow[0];
-function noodleAst(a) { a.hit = 0; noodle(a, a.R * 1.12, ndCol(), 1.3 + 0.15 * a.size, () => drawAst(a)); }
+function noodleAst(a) { a.hit = 0; noodle(a, a.R * 1.12, ndCol(), 1.35 + 0.12 * a.size, () => drawAst(a)); }
 function noodleDrone(d) { const st = d.st; d.hit = 0; d.st = ''; noodle(d, d.R * (d.mini ? 1.9 : 1.6), (DK[d.kind] || DK.drone).c, 1.4, x => { if (d.mini) drawMini(d); else drawDrone(d, x); }); d.st = st; }
+function doomed(o, lim) { // is there no way back? looks a moment ahead, so the stretch can start while there is room to see it
+  const h = holeOf(); if (!h) return false; const R = h.rh || rh; let x = o.x - h.x, y = o.y - h.y, vx = o.vx, vy = o.vy, r2 = x * x + y * y; if (r2 > (lim * R + (o.R || 0) * 0.4) ** 2 || x * vx + y * vy > 0) return false;
+  const gm = GMv * (h.story ? 1 : h.m * (ow && ow.gs ? 2 : 1)), end = (R * 1.05 + (o.R || 0) * 0.3) ** 2, soft2 = 36 * U * U;
+  for (let i = 0; i < 40; i++) { const k = gm / ((r2 + soft2) * Math.sqrt(r2 + 1)) * 0.025; vx -= x * k; vy -= y * k; x += vx * 0.025; y += vy * 0.025; r2 = x * x + y * y; if (r2 < end) return true; if (x * vx + y * vy > 0) return false; } return false;
+}
 function tickShards(dt) {
   for (let i = shards.length - 1; i >= 0; i--) { const s = shards[i]; if (!s) continue; if (s.hold > 0) { s.hold -= dt; continue; } // still hanging together, cracks spreading
     s.life -= dt; let dead = s.life <= 0; if (!dead) { const r = gravity(s, 0.75, dt); if (r < rh) { dead = true; noodle(s, Math.min(s.r, 9 * U), s.col, 0.7); } } if (dead) { shards[i] = shards[shards.length - 1]; shards.pop(); continue; }
@@ -3741,10 +3747,10 @@ function swallow(o, amt) {
     const hx = gmode === 'world' && gHole ? gHole.x : CX, hy = gmode === 'world' && gHole ? gHole.y : CY, a = Math.atan2(o.y - hy, o.x - hx) + Math.PI / 2;
     part(o.x + rand(-8, 8) * U, o.y + rand(-8, 8) * U, Math.cos(a) * rand(60, 160) * U, Math.sin(a) * rand(60, 160) * U, 1.5, (gmode === 'world' && gHole ? holeTheme(gHole) : TH).glow[0], 2.2 * Math.max(1, U), 1, 1);
   }
-  if (gmode === 'world') { if (gHole) ring(gHole.x, gHole.y, gHole.rh / U * 3, holeTheme(gHole).glow[1], 0.6, 2); } else ring(CX, CY, rh / U * 3, TH.glow[1], 0.6, 2);
+  const done = () => { if (gmode === 'world') { if (gHole) ring(gHole.x, gHole.y, gHole.rh / U * 3, holeTheme(gHole).glow[1], 0.6, 2); } else ring(CX, CY, rh / U * 3, TH.glow[1], 0.6, 2); holeSpit(o); };
   bhPulse = Math.max(bhPulse, 0.2);
   sfx.feed();
-  holeSpit(o);
+  const n = noodles[noodles.length - 1]; if (n && n.o === o) n.end = done; else done();
 }
 // black holes spit some of what they eat back out as stardust, and very rarely an orb (multiplayer)
 function holeSpit(o) {
@@ -7564,7 +7570,7 @@ function tickAsts(dt, edt) {
     }
     a.x += a.vx * edt; a.y += a.vy * edt; a.rot += a.vr * edt; if (a.hit > 0) a.hit -= dt;
     if (bound(a, a.R, 0.8)) { const ex = a.x - CX, ey = a.y - CY, er = Math.hypot(ex, ey) || 1; a.vx -= ex / er * 60 * U; a.vy -= ey / er * 60 * U; }
-    if (r < rh * 1.5 + a.R * 0.3) {
+    if (r < rh * 1.05 + a.R * 0.3 || doomed(a, 3.3)) {
       noodleAst(a); swallow(a, 0.014 * a.size); asts.splice(i, 1);
       // story / endless: the hole doesn't clear waves for you - the rock comes back (it still spits a little stardust)
       if (gmode !== 'world' && !tut && wave > 0 && !boss) { const sz = a.size; queue.push({ t: rand(1.2, 2.4), u: astUnits(a), f: () => spawnOrbital(sz) }); }
@@ -7662,7 +7668,7 @@ function tickDrones(dt, edt, dR) {
       eShot(d.x, d.y, Math.cos(a) * s, Math.sin(a) * s, 4, 0.4, 4 * U, '255,80,120');
       sfx.eshot();
     }
-    if (r < rh * 1.4) { noodleDrone(d); swallow(d, 0.03); drones.splice(i, 1); mpGone(d); if (gmode !== 'world' && !tut && !d.extra && wave > 0) spawnKind(d.kind, rand(1.5, 2.5)); continue; }
+    if (r < rh || doomed(d, 2.6)) { noodleDrone(d); swallow(d, 0.03); drones.splice(i, 1); mpGone(d); if (gmode !== 'world' && !tut && !d.extra && wave > 0) spawnKind(d.kind, rand(1.5, 2.5)); continue; }
     if (ship && ship.inv <= 0 && dist2(d, ship) < (d.R + 9 * U) ** 2) { hurt(); if (!d.mini) { killDrone(i, false); continue; } if (ship) { const a = Math.atan2(ship.y - d.y, ship.x - d.x); ship.vx = Math.cos(a) * 420 * U; ship.vy = Math.sin(a) * 420 * U; } }
     if (Math.random() < 0.5) part(d.x - Math.cos(d.ang) * 10 * U, d.y - Math.sin(d.ang) * 10 * U, -Math.cos(d.ang) * 80 * U, -Math.sin(d.ang) * 80 * U, 0.25, dCol(d), 1.8 * Math.max(1, U), 0.2, 0.95);
   }
